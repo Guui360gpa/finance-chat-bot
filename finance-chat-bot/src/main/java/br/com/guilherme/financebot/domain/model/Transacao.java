@@ -53,7 +53,6 @@ public final class Transacao {
         this.mensagemOriginal = e.getMensagemOriginal();
         this.desfeitaEm = e.getDesfeitaEm();
         this.criadaEm = e.getCriadaEm();
-
     }
 
     /** Nova transação, sem id e sem categoria (a categorização vem depois). */

@@ -4,9 +4,6 @@ package br.com.guilherme.financebot.adapter.out.persistence;
 
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
-import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
-
-import java.time.Instant;
 import java.util.Objects;
 
 /** Converte entre o modelo de domínio e a entidade JPA. Sem Spring, fácil de testar. */
