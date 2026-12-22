@@ -61,6 +61,7 @@ public class AplicacaoConfig {
 
     @Bean
     ProcessarMensagemUseCase processarMensagemUseCase(UsuarioRepository usuarios,
+                                                      CategoriaRepository categorias,
                                                       RegistrarTransacaoUseCase registrarTransacao,
                                                       ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
                                                       NotificadorPort notificador,
@@ -68,7 +69,7 @@ public class AplicacaoConfig {
                                                       Clock clock) {
         var interpretador = new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser()));
         var servico = new ProcessarMensagemService(
-                new ObterOuCriarUsuario(usuarios, clock), interpretador, registrarTransacao,
+                new ObterOuCriarUsuario(usuarios, categorias, clock), interpretador, registrarTransacao,
                 consultarExtratoDoDia, notificador, clock);
         return new ProcessarMensagemTransacional(new ProcessarMensagemIdempotente(updates, servico));
     }

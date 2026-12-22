@@ -20,4 +20,9 @@ public class CategoriaRepositoryAdapter implements CategoriaRepository {
     public Optional<Categoria> buscarPorNome(Long usuarioId, String nome) {
         return jpa.findByUsuarioIdAndNome(usuarioId, nome).map(CategoriaMapper::paraDominio);
     }
+
+    @Override
+    public Categoria salvar(Categoria categoria) {
+        return CategoriaMapper.paraDominio(jpa.save(CategoriaMapper.paraEntidade(categoria)));
+    }
 }

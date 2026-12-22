@@ -1,6 +1,8 @@
 package br.com.guilherme.financebot.application.service;
 
+import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
+import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.UsuarioRepositoryEmMemoria;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +19,9 @@ class ObterOuCriarUsuarioTest {
     private static final Instant AGORA = Instant.parse("2026-03-01T15:00:00Z");
 
     private final UsuarioRepositoryEmMemoria usuarios = new UsuarioRepositoryEmMemoria();
-    private final ObterOuCriarUsuario caso = new ObterOuCriarUsuario(usuarios, Clock.fixed(AGORA, ZoneOffset.UTC));
+    private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
+    private final ObterOuCriarUsuario caso =
+            new ObterOuCriarUsuario(usuarios, categorias, Clock.fixed(AGORA, ZoneOffset.UTC));
 
     @Test
     void criaOUsuarioNoPrimeiroContato() {
@@ -49,6 +53,31 @@ class ObterOuCriarUsuarioTest {
 
         assertThat(a.getId()).isNotEqualTo(b.getId());
         assertThat(usuarios.total()).isEqualTo(2);
+    }
+
+    @Test
+    void primeiroContatoCriaAsCategoriasPadrao() {
+        Usuario usuario = caso.executar(999L, "Guilherme");
+
+        assertThat(categorias.doUsuario(usuario.getId())).extracting(Categoria::getNome)
+                .containsExactlyInAnyOrder("Alimentação", "Transporte", "Moradia", "Saúde", "Lazer", "Salário", "Outros");
+    }
+
+    @Test
+    void contatosSeguintesNaoRepetemAsCategorias() {
+        Usuario usuario = caso.executar(999L, "Guilherme");
+        caso.executar(999L, "Guilherme");
+
+        assertThat(categorias.doUsuario(usuario.getId())).hasSize(7);
+    }
+
+    @Test
+    void cadaUsuarioTemAsSuasCategorias() {
+        Usuario a = caso.executar(999L, "Ana");
+        Usuario b = caso.executar(1000L, "Bia");
+
+        assertThat(categorias.doUsuario(a.getId())).hasSize(7);
+        assertThat(categorias.doUsuario(b.getId())).hasSize(7);
     }
 
     @Test

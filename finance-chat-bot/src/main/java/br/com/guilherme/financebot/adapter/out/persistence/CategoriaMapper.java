@@ -4,10 +4,15 @@ import br.com.guilherme.financebot.domain.valueobject.Categoria;
 
 import java.util.Objects;
 
-/** Converte a entidade JPA para o modelo de domínio. */
+/** Converte entre o modelo de domínio e a entidade JPA. */
 public class CategoriaMapper {
 
     private CategoriaMapper() {
+    }
+
+    static CategoriaEntity paraEntidade(Categoria c) {
+        Objects.requireNonNull(c, "categoria não pode ser nula");
+        return new CategoriaEntity(c.getId(), c.getUsuarioId(), c.getNome());
     }
 
     static Categoria paraDominio(CategoriaEntity e) {

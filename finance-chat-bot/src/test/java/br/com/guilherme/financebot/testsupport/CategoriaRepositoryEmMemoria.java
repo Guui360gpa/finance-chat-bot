@@ -14,9 +14,18 @@ public class CategoriaRepositoryEmMemoria implements CategoriaRepository {
 
     /** Prepara o cenário do teste. */
     public Categoria adicionar(Long usuarioId, String nome) {
-        Categoria categoria = Categoria.reconstruir(categorias.size() + 1L, usuarioId, nome);
-        categorias.add(categoria);
-        return categoria;
+        return salvar(Categoria.nova(usuarioId, nome));
+    }
+
+    @Override
+    public Categoria salvar(Categoria categoria) {
+        Categoria salva = Categoria.reconstruir(categorias.size() + 1L, categoria.getUsuarioId(), categoria.getNome());
+        categorias.add(salva);
+        return salva;
+    }
+
+    public List<Categoria> doUsuario(Long usuarioId) {
+        return categorias.stream().filter(c -> c.getUsuarioId().equals(usuarioId)).toList();
     }
 
     @Override

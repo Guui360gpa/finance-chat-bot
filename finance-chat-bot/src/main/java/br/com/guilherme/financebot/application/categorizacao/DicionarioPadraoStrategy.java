@@ -2,6 +2,7 @@ package br.com.guilherme.financebot.application.categorizacao;
 
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
+import br.com.guilherme.financebot.domain.valueobject.CategoriaPadrao;
 
 import java.util.Comparator;
 import java.util.List;
@@ -17,22 +18,22 @@ import java.util.Optional;
  */
 public class DicionarioPadraoStrategy implements CategorizadorStrategy {
 
-    private static final Map<String, List<String>> PALAVRAS_POR_CATEGORIA = Map.of(
-            "Alimentação", List.of("mercado", "supermercado", "feira", "açougue", "hortifruti", "restaurante",
+    private static final Map<CategoriaPadrao, List<String>> PALAVRAS_POR_CATEGORIA = Map.of(
+            CategoriaPadrao.ALIMENTACAO, List.of("mercado", "supermercado", "feira", "açougue", "hortifruti", "restaurante",
                     "lanchonete", "lanche", "almoço", "jantar", "pizza", "café", "ifood", "uber eats"),
-            "Transporte", List.of("uber", "táxi", "ônibus", "metrô", "gasolina", "etanol", "combustível",
+            CategoriaPadrao.TRANSPORTE, List.of("uber", "táxi", "ônibus", "metrô", "gasolina", "etanol", "combustível",
                     "estacionamento", "pedágio"),
-            "Moradia", List.of("aluguel", "condomínio", "iptu", "internet", "conta de luz", "conta de água",
+            CategoriaPadrao.MORADIA, List.of("aluguel", "condomínio", "iptu", "internet", "conta de luz", "conta de água",
                     "conta de gás"),
-            "Saúde", List.of("farmácia", "remédio", "remédios", "médico", "dentista", "consulta", "exame",
+            CategoriaPadrao.SAUDE, List.of("farmácia", "remédio", "remédios", "médico", "dentista", "consulta", "exame",
                     "plano de saúde"),
-            "Lazer", List.of("cinema", "show", "teatro", "netflix", "spotify"),
-            "Salário", List.of("salário"));
+            CategoriaPadrao.LAZER, List.of("cinema", "show", "teatro", "netflix", "spotify"),
+            CategoriaPadrao.SALARIO, List.of("salário"));
 
     /** Da expressão mais longa para a mais curta: "uber eats" é testada antes de "uber". */
     private static final List<Entrada> ENTRADAS = PALAVRAS_POR_CATEGORIA.entrySet().stream()
             .flatMap(e -> e.getValue().stream()
-                    .map(palavra -> new Entrada(TextoNormalizado.de(palavra), e.getKey())))
+                    .map(palavra -> new Entrada(TextoNormalizado.de(palavra), e.getKey().nome())))
             // O desempate alfabético mantém o resultado estável: Map.of não garante ordem.
             .sorted(Comparator.comparingInt((Entrada e) -> e.expressao().tamanho()).reversed()
                     .thenComparing(e -> e.expressao().valor()))
