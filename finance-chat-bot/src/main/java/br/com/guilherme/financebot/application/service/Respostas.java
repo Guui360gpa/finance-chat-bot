@@ -1,5 +1,6 @@
 package br.com.guilherme.financebot.application.service;
 
+import br.com.guilherme.financebot.application.port.in.CategoriaComPalavras;
 import br.com.guilherme.financebot.domain.model.Extrato;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
@@ -7,6 +8,7 @@ import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Optional;
 
 public final class Respostas {
@@ -19,7 +21,14 @@ public final class Respostas {
             - gastei 45 no mercado
             - uber 23,50
             - recebi 3000 salário
-            - paguei 89,90 na farmácia ontem""";
+            - paguei 89,90 na farmácia ontem
+
+            Comandos:
+            /hoje mostra o que você registrou hoje
+            /categorias mostra as categorias e o que eu já aprendi""";
+
+    /** O Telegram recusa mensagens com mais de 4096 caracteres, e as palavras aprendidas só crescem. */
+    static final int MAX_PALAVRAS_POR_CATEGORIA = 8;
 
     static final String COMANDO_INDISPONIVEL =
             "Esse comando ainda não está disponível. Por enquanto, envie despesas e receitas, "
@@ -52,6 +61,31 @@ public final class Respostas {
         return "Anotado! " + palavraAprendida
                 .map(palavra -> "Da próxima vez, \"" + palavra + "\" já vai direto para " + categoria.getNome() + ".")
                 .orElse("Categoria: " + categoria.getNome() + ".");
+    }
+
+    /** Resposta do /categorias: uma por linha, com as palavras que o usuário ensinou. */
+    static String categorias(List<CategoriaComPalavras> categorias) {
+        if (categorias.isEmpty()) {
+            return "Você ainda não tem categorias.";
+        }
+        boolean aprendeuAlgo = categorias.stream().anyMatch(c -> !c.palavras().isEmpty());
+        StringBuilder texto = new StringBuilder(aprendeuAlgo
+                ? "Suas categorias e as palavras que você me ensinou:" : "Suas categorias:");
+        for (CategoriaComPalavras item : categorias) {
+            texto.append("\n- ").append(item.categoria().getNome());
+            if (!item.palavras().isEmpty()) {
+                texto.append(": ").append(resumir(item.palavras()));
+            }
+        }
+        return texto.toString();
+    }
+
+    private static String resumir(List<String> palavras) {
+        int restantes = palavras.size() - MAX_PALAVRAS_POR_CATEGORIA;
+        if (restantes <= 0) {
+            return String.join(", ", palavras);
+        }
+        return String.join(", ", palavras.subList(0, MAX_PALAVRAS_POR_CATEGORIA)) + " e mais " + restantes;
     }
 
     /** Resposta do /hoje: lista do dia e totais. */

@@ -28,6 +28,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
     private final InterpretadorMensagem interpretador;
     private final RegistrarTransacaoUseCase registrarTransacao;
     private final ConsultarExtratoDoDiaUseCase consultarExtratoDoDia;
+    private final ListarCategoriasUseCase listarCategorias;
     private final NotificadorPort notificador;
     private final Clock clock;
 
@@ -35,12 +36,14 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
                                     InterpretadorMensagem interpretador,
                                     RegistrarTransacaoUseCase registrarTransacao,
                                     ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
+                                    ListarCategoriasUseCase listarCategorias,
                                     NotificadorPort notificador,
                                     Clock clock) {
         this.obterOuCriarUsuario = Objects.requireNonNull(obterOuCriarUsuario);
         this.interpretador = Objects.requireNonNull(interpretador);
         this.registrarTransacao = Objects.requireNonNull(registrarTransacao);
         this.consultarExtratoDoDia = Objects.requireNonNull(consultarExtratoDoDia);
+        this.listarCategorias = Objects.requireNonNull(listarCategorias);
         this.notificador = Objects.requireNonNull(notificador);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -80,7 +83,8 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
             case AJUDA -> notificador.notificar(usuario, Respostas.AJUDA);
             case HOJE -> notificador.notificar(usuario,
                     Respostas.extratoDoDia(hoje, consultarExtratoDoDia.consultar(usuario, hoje)));
-            // Os demais comandos chegam nas Etapas 2 a 4.
+            case CATEGORIAS -> notificador.notificar(usuario, Respostas.categorias(listarCategorias.listar(usuario)));
+            // Os demais comandos chegam nas próximas etapas.
             default -> notificador.notificar(usuario, Respostas.COMANDO_INDISPONIVEL);
         }
     }

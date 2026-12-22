@@ -13,6 +13,7 @@ import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
+import br.com.guilherme.financebot.testsupport.RegraCategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.UsuarioRepositoryEmMemoria;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,7 @@ class ProcessarMensagemServiceTest {
 
     private final UsuarioRepositoryEmMemoria usuarios = new UsuarioRepositoryEmMemoria();
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
+    private final RegraCategoriaRepositoryEmMemoria regras = new RegraCategoriaRepositoryEmMemoria();
     private final TransacaoRepositoryEmMemoria transacoes = new TransacaoRepositoryEmMemoria();
     private final NotificadorFalso notificador = new NotificadorFalso();
 
@@ -45,6 +47,7 @@ class ProcessarMensagemServiceTest {
                 new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser())),
                 new RegistrarTransacaoService(transacoes, new DicionarioPadraoStrategy(categorias), categorias, canal, clock),
                 new ConsultarExtratoDoDiaService(transacoes),
+                new ListarCategoriasService(categorias, regras),
                 canal,
                 clock);
     }
@@ -163,6 +166,25 @@ class ProcessarMensagemServiceTest {
                         + "Receitas: R$ 3.000,00\n"
                         + "Despesas: R$ 45,00\n"
                         + "Saldo: R$ 2.955,00");
+    }
+
+    @Test
+    void comandoCategoriasListaAsPadraoJaNoPrimeiroContato() {
+        servico(MEIO_DIA_EM_SP).processar(mensagem("/categorias"));
+
+        assertThat(ultimaResposta()).startsWith("Suas categorias:\n- Alimentação\n- Transporte").endsWith("\n- Outros");
+    }
+
+    @Test
+    void comandoCategoriasMostraOQueOBotAprendeu() {
+        var servico = servico(MEIO_DIA_EM_SP);
+        servico.processar(mensagem("/start"));
+        Long usuarioId = usuarios.buscarPorTelegramId(999L).orElseThrow().getId();
+        regras.adicionar("padaria", categorias.buscarPorNome(usuarioId, "Alimentação").orElseThrow());
+
+        servico.processar(mensagem("/categorias"));
+
+        assertThat(ultimaResposta()).contains("\n- Alimentação: padaria\n");
     }
 
     @Test

@@ -1,13 +1,16 @@
 package br.com.guilherme.financebot.application.service;
 
+import br.com.guilherme.financebot.application.port.in.CategoriaComPalavras;
 import br.com.guilherme.financebot.domain.model.Extrato;
 import br.com.guilherme.financebot.domain.model.Transacao;
+import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,4 +60,30 @@ class RespostasTest {
         assertThat(Respostas.extratoDoDia(DIA, extrato)).contains("\n- Despesa: R$ 10,00\n");
     }
 
+    private static CategoriaComPalavras categoria(String nome, List<String> palavras) {
+        return new CategoriaComPalavras(Categoria.reconstruir(1L, 1L, nome), palavras);
+    }
+
+    @Test
+    void categoriasSemNadaAprendido() {
+        assertThat(Respostas.categorias(List.of(categoria("Lazer", List.of()), categoria("Outros", List.of()))))
+                .isEqualTo("Suas categorias:\n- Lazer\n- Outros");
+        assertThat(Respostas.categorias(List.of())).isEqualTo("Você ainda não tem categorias.");
+    }
+
+    @Test
+    void categoriasComPalavrasAprendidas() {
+        assertThat(Respostas.categorias(List.of(
+                categoria("Alimentação", List.of("acai", "padaria")), categoria("Outros", List.of()))))
+                .isEqualTo("Suas categorias e as palavras que você me ensinou:\n- Alimentação: acai, padaria\n- Outros");
+    }
+
+    @Test
+    void muitasPalavrasSaoResumidasParaCaberNoLimiteDoTelegram() {
+        var cheia = categoria("Alimentação", Collections.nCopies(100, "a".repeat(60)));
+
+        String resposta = Respostas.categorias(Collections.nCopies(7, cheia)); // 7 categorias padrão, no pior caso
+
+        assertThat(resposta).endsWith(" e mais 92").hasSizeLessThanOrEqualTo(4096);
+    }
 }

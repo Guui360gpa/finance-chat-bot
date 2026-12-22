@@ -9,6 +9,7 @@ import br.com.guilherme.financebot.application.parser.GastoRegexParser;
 import br.com.guilherme.financebot.application.parser.InterpretadorMensagem;
 import br.com.guilherme.financebot.application.port.in.ConsultarExtratoDoDiaUseCase;
 import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
+import br.com.guilherme.financebot.application.port.in.ListarCategoriasUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoUseCase;
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
@@ -62,17 +63,23 @@ public class AplicacaoConfig {
     }
 
     @Bean
+    ListarCategoriasUseCase listarCategoriasUseCase(CategoriaRepository categorias, RegraCategoriaRepository regras) {
+        return new ListarCategoriasService(categorias, regras);
+    }
+
+    @Bean
     ProcessarMensagemUseCase processarMensagemUseCase(UsuarioRepository usuarios,
                                                       CategoriaRepository categorias,
                                                       RegistrarTransacaoUseCase registrarTransacao,
                                                       ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
+                                                      ListarCategoriasUseCase listarCategorias,
                                                       NotificadorPort notificador,
                                                       UpdateProcessadoRepository updates,
                                                       Clock clock) {
         var interpretador = new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser()));
         var servico = new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, categorias, clock), interpretador, registrarTransacao,
-                consultarExtratoDoDia, notificador, clock);
+                consultarExtratoDoDia, listarCategorias, notificador, clock);
         return new ProcessarMensagemTransacional(new ProcessarMensagemIdempotente(updates, servico));
     }
 
