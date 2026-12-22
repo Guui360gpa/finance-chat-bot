@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -39,7 +40,7 @@ class ProcessarMensagemServiceTest {
         return new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, clock),
                 new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser())),
-                new RegistrarTransacaoService(transacoes, canal, clock),
+                new RegistrarTransacaoService(transacoes, (usuarioId, descricao) -> Optional.empty(), canal, clock),
                 new ConsultarExtratoDoDiaService(transacoes),
                 canal,
                 clock);

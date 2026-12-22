@@ -1,0 +1,23 @@
+package br.com.guilherme.financebot.adapter.out.persistence;
+
+import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
+import br.com.guilherme.financebot.domain.valueobject.Categoria;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+/** Adapter de saída: implementa a porta CategoriaRepository usando JPA. */
+@Repository
+public class CategoriaRepositoryAdapter implements CategoriaRepository {
+
+    private final CategoriaJpaRepository jpa;
+
+    public CategoriaRepositoryAdapter(CategoriaJpaRepository jpa) {
+        this.jpa = jpa;
+    }
+
+    @Override
+    public Optional<Categoria> buscarPorNome(Long usuarioId, String nome) {
+        return jpa.findByUsuarioIdAndNome(usuarioId, nome).map(CategoriaMapper::paraDominio);
+    }
+}

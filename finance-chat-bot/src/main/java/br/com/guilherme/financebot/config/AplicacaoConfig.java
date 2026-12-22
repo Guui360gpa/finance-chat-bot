@@ -1,12 +1,18 @@
 package br.com.guilherme.financebot.config;
 
+import br.com.guilherme.financebot.application.categorizacao.CategorizadorEmCamadas;
+import br.com.guilherme.financebot.application.categorizacao.CategorizadorStrategy;
+import br.com.guilherme.financebot.application.categorizacao.DicionarioPadraoStrategy;
+import br.com.guilherme.financebot.application.categorizacao.RegraDoUsuarioStrategy;
 import br.com.guilherme.financebot.application.parser.ComandoParser;
 import br.com.guilherme.financebot.application.parser.GastoRegexParser;
 import br.com.guilherme.financebot.application.parser.InterpretadorMensagem;
 import br.com.guilherme.financebot.application.port.in.ConsultarExtratoDoDiaUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoUseCase;
+import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
+import br.com.guilherme.financebot.application.port.out.RegraCategoriaRepository;
 import br.com.guilherme.financebot.application.port.out.TransacaoRepository;
 import br.com.guilherme.financebot.application.port.out.UpdateProcessadoRepository;
 import br.com.guilherme.financebot.application.port.out.UsuarioRepository;
@@ -34,10 +40,18 @@ public class AplicacaoConfig {
         return Clock.systemUTC();
     }
 
+    /** A ordem importa: o que o usuário ensinou vale mais do que o dicionário padrão. */
+    @Bean
+    CategorizadorStrategy categorizador(RegraCategoriaRepository regras, CategoriaRepository categorias) {
+        return new CategorizadorEmCamadas(List.of(
+                new RegraDoUsuarioStrategy(regras), new DicionarioPadraoStrategy(categorias)));
+    }
+
     @Bean
     RegistrarTransacaoUseCase registrarTransacaoUseCase(TransacaoRepository transacoes,
+                                                        CategorizadorStrategy categorizador,
                                                         NotificadorPort notificador, Clock clock) {
-        return new RegistrarTransacaoService(transacoes, notificador, clock);
+        return new RegistrarTransacaoService(transacoes, categorizador, notificador, clock);
     }
 
     @Bean

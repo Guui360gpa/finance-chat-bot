@@ -1,9 +1,11 @@
 package br.com.guilherme.financebot.application.service;
 
+import br.com.guilherme.financebot.application.categorizacao.CategorizadorStrategy;
 import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoComando;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.application.port.out.TransacaoRepository;
 import br.com.guilherme.financebot.domain.model.Transacao;
+import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.*;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
@@ -24,13 +27,19 @@ class RegistrarTransacaoServiceTest {
     private static final ZoneId SAO_PAULO = ZoneId.of("America/Sao_Paulo");
     private static final String MEIO_DIA_EM_SP = "2026-03-01T15:00:00Z"; // 12:00 em São Paulo (UTC-3)
 
+    private static final CategorizadorStrategy SEM_CATEGORIA = (usuarioId, descricao) -> Optional.empty();
+
     private final Usuario usuario =
             Usuario.reconstituir(1L, 999L, "Guilherme", SAO_PAULO, Instant.parse("2026-01-01T00:00:00Z"));
     private final TransacaoRepositoryEmMemoria repositorio = new TransacaoRepositoryEmMemoria();
     private final NotificadorFalso notificador = new NotificadorFalso();
 
     private RegistrarTransacaoService servicoComRelogioEm(String instante) {
-        return new RegistrarTransacaoService(repositorio, notificador,
+        return servico(instante, SEM_CATEGORIA);
+    }
+
+    private RegistrarTransacaoService servico(String instante, CategorizadorStrategy categorizador) {
+        return new RegistrarTransacaoService(repositorio, categorizador, notificador,
                 Clock.fixed(Instant.parse(instante), ZoneOffset.UTC));
     }
 
@@ -56,8 +65,37 @@ class RegistrarTransacaoServiceTest {
             assertThat(salva.getValor()).isEqualTo(Dinheiro.de("45.00"));
             assertThat(salva.getDescricao()).isEqualTo("mercado");
             assertThat(salva.getMensagemOriginal()).isEqualTo("gastei 45 no mercado");
-            assertThat(salva.getCategoriaId()).isNull(); // categorização é a Etapa 2
+            assertThat(salva.getCategoriaId()).isNull();
             assertThat(salva.getCriadaEm()).isEqualTo(Instant.parse(MEIO_DIA_EM_SP));
+        }
+    }
+
+    @Nested
+    @DisplayName("Categoria")
+    class Categorizacao {
+
+        private final Categoria alimentacao = Categoria.reconstruir(10L, 1L, "Alimentação");
+
+        @Test
+        void gravaACategoriaEMostraNaConfirmacao() {
+            CategorizadorStrategy sabeMercado = (usuarioId, descricao) ->
+                    usuarioId.equals(1L) && "mercado".equals(descricao) ? Optional.of(alimentacao) : Optional.empty();
+
+            servico(MEIO_DIA_EM_SP, sabeMercado).registrar(gasto(LocalDate.of(2026, 3, 1)));
+
+            assertThat(repositorio.todas()).singleElement()
+                    .satisfies(t -> assertThat(t.getCategoriaId()).isEqualTo(10L));
+            assertThat(notificador.enviados()).singleElement().satisfies(envio ->
+                    assertThat(envio.mensagem()).isEqualTo(
+                            "Despesa registrada: R$ 45,00 (mercado) em 01/03/2026. Categoria: Alimentação."));
+        }
+
+        @Test
+        void semCategoriaRegistraMesmoAssim() {
+            servico(MEIO_DIA_EM_SP, SEM_CATEGORIA).registrar(gasto(LocalDate.of(2026, 3, 1)));
+
+            assertThat(repositorio.todas()).singleElement()
+                    .satisfies(t -> assertThat(t.getCategoriaId()).isNull());
         }
     }
 
@@ -138,7 +176,7 @@ class RegistrarTransacaoServiceTest {
             NotificadorPort telegramFora = (destinatario, mensagem) -> {
                 throw new IllegalStateException("telegram fora");
             };
-            var servico = new RegistrarTransacaoService(repositorio, telegramFora,
+            var servico = new RegistrarTransacaoService(repositorio, SEM_CATEGORIA, telegramFora,
                     Clock.fixed(Instant.parse(MEIO_DIA_EM_SP), ZoneOffset.UTC));
 
             assertThatThrownBy(() -> servico.registrar(gasto(LocalDate.of(2026, 3, 1))))
@@ -159,7 +197,7 @@ class RegistrarTransacaoServiceTest {
                     throw new IllegalStateException("banco fora");
                 }
             };
-            var servico = new RegistrarTransacaoService(bancoFora, notificador,
+            var servico = new RegistrarTransacaoService(bancoFora, SEM_CATEGORIA, notificador,
                     Clock.fixed(Instant.parse(MEIO_DIA_EM_SP), ZoneOffset.UTC));
 
             assertThatThrownBy(() -> servico.registrar(gasto(LocalDate.of(2026, 3, 1))))
