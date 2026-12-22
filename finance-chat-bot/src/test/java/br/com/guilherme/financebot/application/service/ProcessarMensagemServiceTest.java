@@ -12,6 +12,7 @@ import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
+import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.UsuarioRepositoryEmMemoria;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class ProcessarMensagemServiceTest {
         return new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, categorias, clock),
                 new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser())),
-                new RegistrarTransacaoService(transacoes, new DicionarioPadraoStrategy(categorias), canal, clock),
+                new RegistrarTransacaoService(transacoes, new DicionarioPadraoStrategy(categorias), categorias, canal, clock),
                 new ConsultarExtratoDoDiaService(transacoes),
                 canal,
                 clock);
@@ -184,9 +185,7 @@ class ProcessarMensagemServiceTest {
 
     @Test
     void falhaAoNotificarNaoDerrubaOProcessamentoNemPerdeOGasto() {
-        NotificadorPort telegramFora = (usuario, texto) -> {
-            throw new NotificacaoFalhouException("telegram fora");
-        };
+        var telegramFora = new NotificadorForaDoAr(new NotificacaoFalhouException("telegram fora"));
 
         assertThatCode(() -> servico(MEIO_DIA_EM_SP, telegramFora).processar(mensagem("gastei 45 no mercado")))
                 .doesNotThrowAnyException();

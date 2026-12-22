@@ -1,6 +1,9 @@
 package br.com.guilherme.financebot.application.port.out;
 
+import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
+
+import java.util.List;
 
 /**
  * Porta de saída: enviar uma mensagem ao usuário. A aplicação não sabe qual é o canal;
@@ -10,4 +13,12 @@ import br.com.guilherme.financebot.domain.valueobject.Usuario;
 public interface NotificadorPort {
 
     void notificar(Usuario destinatario, String mensagem);
+
+    /**
+     * Envia a mensagem com uma opção para cada categoria. A escolha chega depois, como um novo
+     * evento de entrada: este método não espera a resposta.
+     *
+     * @param opcoes pelo menos uma categoria, na ordem em que devem aparecer
+     */
+    void perguntarCategoria(Usuario destinatario, String mensagem, Long transacaoId, List<Categoria> opcoes);
 }

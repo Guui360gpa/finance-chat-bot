@@ -4,6 +4,7 @@ import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /** Adapter de saída: implementa a porta CategoriaRepository usando JPA. */
@@ -19,6 +20,11 @@ public class CategoriaRepositoryAdapter implements CategoriaRepository {
     @Override
     public Optional<Categoria> buscarPorNome(Long usuarioId, String nome) {
         return jpa.findByUsuarioIdAndNome(usuarioId, nome).map(CategoriaMapper::paraDominio);
+    }
+
+    @Override
+    public List<Categoria> listarPorUsuario(Long usuarioId) {
+        return jpa.findByUsuarioIdOrderById(usuarioId).stream().map(CategoriaMapper::paraDominio).toList();
     }
 
     @Override

@@ -24,7 +24,8 @@ public class CategoriaRepositoryEmMemoria implements CategoriaRepository {
         return salva;
     }
 
-    public List<Categoria> doUsuario(Long usuarioId) {
+    @Override
+    public List<Categoria> listarPorUsuario(Long usuarioId) {
         return categorias.stream().filter(c -> c.getUsuarioId().equals(usuarioId)).toList();
     }
 

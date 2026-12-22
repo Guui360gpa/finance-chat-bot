@@ -1,7 +1,9 @@
 package br.com.guilherme.financebot.adapter.out.telegram;
 
+import br.com.guilherme.financebot.adapter.telegram.BotaoCategoria;
 import br.com.guilherme.financebot.application.port.out.NotificacaoFalhouException;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
+import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +16,8 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -33,6 +37,7 @@ public class TelegramNotificador implements NotificadorPort {
 
     private static final String ENDPOINT_ENVIO = "/sendMessage";
     private static final String TOKEN_OCULTO = "***";
+    private static final int BOTOES_POR_LINHA = 2;
     private static final Duration TIMEOUT_CONEXAO = Duration.ofSeconds(5);
     private static final Duration TIMEOUT_LEITURA = Duration.ofSeconds(10);
 
@@ -54,16 +59,45 @@ public class TelegramNotificador implements NotificadorPort {
 
     @Override
     public void notificar(Usuario destinatario, String mensagem) {
+        validar(destinatario, mensagem);
+        enviar(Map.of("chat_id", destinatario.getTelegramId(), "text", mensagem));
+    }
+
+    @Override
+    public void perguntarCategoria(Usuario destinatario, String mensagem, Long transacaoId, List<Categoria> opcoes) {
+        validar(destinatario, mensagem);
+        if (opcoes.isEmpty()) {
+            throw new IllegalArgumentException("a pergunta precisa de pelo menos uma opção");
+        }
+        enviar(Map.of("chat_id", destinatario.getTelegramId(), "text", mensagem,
+                "reply_markup", Map.of("inline_keyboard", montarTeclado(transacaoId, opcoes))));
+    }
+
+    /** O teclado é uma lista de linhas, e cada linha é uma lista de botões. */
+    private static List<List<Map<String, String>>> montarTeclado(Long transacaoId, List<Categoria> opcoes) {
+        List<List<Map<String, String>>> linhas = new ArrayList<>();
+        for (int i = 0; i < opcoes.size(); i += BOTOES_POR_LINHA) {
+            linhas.add(opcoes.subList(i, Math.min(i + BOTOES_POR_LINHA, opcoes.size())).stream()
+                    .map(categoria -> Map.of("text", categoria.getNome(),
+                            "callback_data", new BotaoCategoria(transacaoId, categoria.getId()).paraCallbackData()))
+                    .toList());
+        }
+        return linhas;
+    }
+
+    private static void validar(Usuario destinatario, String mensagem) {
         Objects.requireNonNull(destinatario, "destinatario não pode ser nulo");
         if (mensagem == null || mensagem.isBlank()) {
             throw new IllegalArgumentException("mensagem não pode ser vazia");
         }
+    }
 
+    private void enviar(Map<String, Object> corpo) {
         try {
             restClient.post()
                     .uri(ENDPOINT_ENVIO)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("chat_id", destinatario.getTelegramId(), "text", mensagem))
+                    .body(corpo)
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientResponseException e) {

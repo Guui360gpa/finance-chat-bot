@@ -36,6 +36,11 @@ public final class Respostas {
                 + Transacao.VALOR_MAXIMO.formatar() + ".";
     }
 
+    static String perguntaCategoria(String descricao) {
+        String assunto = descricao == null ? "" : " de \"" + descricao + "\"";
+        return "Não sei a categoria" + assunto + ". Qual é a certa?";
+    }
+
     /** Resposta do /hoje: lista do dia e totais. */
     static String extratoDoDia(LocalDate data, Extrato extrato) {
         String dia = data.format(DATA_BR);

@@ -59,7 +59,7 @@ class ObterOuCriarUsuarioTest {
     void primeiroContatoCriaAsCategoriasPadrao() {
         Usuario usuario = caso.executar(999L, "Guilherme");
 
-        assertThat(categorias.doUsuario(usuario.getId())).extracting(Categoria::getNome)
+        assertThat(categorias.listarPorUsuario(usuario.getId())).extracting(Categoria::getNome)
                 .containsExactlyInAnyOrder("Alimentação", "Transporte", "Moradia", "Saúde", "Lazer", "Salário", "Outros");
     }
 
@@ -68,7 +68,7 @@ class ObterOuCriarUsuarioTest {
         Usuario usuario = caso.executar(999L, "Guilherme");
         caso.executar(999L, "Guilherme");
 
-        assertThat(categorias.doUsuario(usuario.getId())).hasSize(7);
+        assertThat(categorias.listarPorUsuario(usuario.getId())).hasSize(7);
     }
 
     @Test
@@ -76,8 +76,8 @@ class ObterOuCriarUsuarioTest {
         Usuario a = caso.executar(999L, "Ana");
         Usuario b = caso.executar(1000L, "Bia");
 
-        assertThat(categorias.doUsuario(a.getId())).hasSize(7);
-        assertThat(categorias.doUsuario(b.getId())).hasSize(7);
+        assertThat(categorias.listarPorUsuario(a.getId())).hasSize(7);
+        assertThat(categorias.listarPorUsuario(b.getId())).hasSize(7);
     }
 
     @Test

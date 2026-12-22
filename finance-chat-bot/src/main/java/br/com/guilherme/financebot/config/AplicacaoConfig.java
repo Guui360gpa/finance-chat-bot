@@ -50,8 +50,9 @@ public class AplicacaoConfig {
     @Bean
     RegistrarTransacaoUseCase registrarTransacaoUseCase(TransacaoRepository transacoes,
                                                         CategorizadorStrategy categorizador,
+                                                        CategoriaRepository categorias,
                                                         NotificadorPort notificador, Clock clock) {
-        return new RegistrarTransacaoService(transacoes, categorizador, notificador, clock);
+        return new RegistrarTransacaoService(transacoes, categorizador, categorias, notificador, clock);
     }
 
     @Bean
