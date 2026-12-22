@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /** Adapter de saída: implementa a porta da aplicação usando JPA. */
 @Repository
@@ -21,6 +22,11 @@ public class TransacaoRepositoryAdapter implements TransacaoRepository {
     public Transacao salvar(Transacao transacao) {
         TransacaoEntity salva = jpa.save(TransacaoMapper.paraEntidade(transacao));
         return TransacaoMapper.paraDominio(salva);
+    }
+
+    @Override
+    public Optional<Transacao> buscarPorId(Long usuarioId, Long transacaoId) {
+        return jpa.findByIdAndUsuarioId(transacaoId, usuarioId).map(TransacaoMapper::paraDominio);
     }
 
     @Override

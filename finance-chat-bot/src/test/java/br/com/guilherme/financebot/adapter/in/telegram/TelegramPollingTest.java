@@ -1,9 +1,12 @@
 package br.com.guilherme.financebot.adapter.in.telegram;
 
+import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.CallbackQuery;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.Chat;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.From;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.Message;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.Update;
+import br.com.guilherme.financebot.application.port.in.EscolhaDeCategoria;
+import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import org.junit.jupiter.api.Test;
@@ -15,7 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class TelegramPollingTest {
@@ -24,13 +29,19 @@ class TelegramPollingTest {
     private static final String BASE = "https://api.telegram.org/bot" + TOKEN;
 
     private final List<MensagemRecebida> recebidas = new ArrayList<>();
+    private final List<EscolhaDeCategoria> escolhas = new ArrayList<>();
 
     private TelegramPolling polling(ProcessarMensagemUseCase casoDeUso, boolean simularDuplicados) {
-        return new TelegramPolling(RestClient.create(), TOKEN, casoDeUso, simularDuplicados);
+        return new TelegramPolling(RestClient.create(), TOKEN, casoDeUso, escolhas::add, simularDuplicados);
     }
 
     private static Update update(long id, String texto) {
-        return new Update(id, new Message(new From(999L, "Guilherme", null), new Chat("private"), texto));
+        return new Update(id, new Message(new From(999L, "Guilherme", null), new Chat("private"), texto), null);
+    }
+
+    private static Update toque(long id, String dados) {
+        return new Update(id, null, new CallbackQuery("cb-" + id, new From(999L, "Guilherme", null),
+                new Message(null, new Chat("private"), "Qual é a certa?"), dados));
     }
 
     private List<String> textosRecebidos() {
@@ -89,7 +100,7 @@ class TelegramPollingTest {
     void buscaNoTelegramInterpretaOJsonEConfirmaOOffsetNaProximaChamada() {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
         MockRestServiceServer servidor = MockRestServiceServer.bindTo(builder).build();
-        TelegramPolling polling = new TelegramPolling(builder.build(), TOKEN, recebidas::add, false);
+        TelegramPolling polling = new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, false);
 
         servidor.expect(requestTo(BASE + "/getUpdates?timeout=30"))
                 .andRespond(withSuccess("""
@@ -111,5 +122,61 @@ class TelegramPollingTest {
         assertThat(primeiro).isEqualTo(103L);
         assertThat(segundo).isEqualTo(103L);
         servidor.verify();
+    }
+
+    @Test
+    void toqueNoBotaoViraEscolhaEEncerraOCarregandoDoBotao() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
+        MockRestServiceServer servidor = MockRestServiceServer.bindTo(builder).build();
+        servidor.expect(requestTo(BASE + "/getUpdates?timeout=30"))
+                .andRespond(withSuccess("""
+                        {"ok":true,"result":[
+                          {"update_id":101,"callback_query":{"id":"4382","data":"cat:10:3","chat_instance":"1",
+                            "from":{"id":999,"is_bot":false,"first_name":"Guilherme"},
+                            "message":{"message_id":7,"from":{"id":555,"is_bot":true,"first_name":"Bot"},
+                              "chat":{"id":999,"type":"private"},"date":1772000000,"text":"Qual é a certa?"}}}
+                        ]}""", MediaType.APPLICATION_JSON));
+        servidor.expect(requestTo(BASE + "/answerCallbackQuery"))
+                .andExpect(content().json("{\"callback_query_id\":\"4382\"}"))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        Long offset = new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, false)
+                .buscarEProcessarLote(null);
+
+        assertThat(escolhas).containsExactly(new EscolhaDeCategoria(101, 999L, 10, 3));
+        assertThat(recebidas).isEmpty();
+        assertThat(offset).isEqualTo(102L);
+        servidor.verify();
+    }
+
+    @Test
+    void encerraOToqueMesmoQuandoOBotIgnoraOuFalha() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
+        MockRestServiceServer servidor = MockRestServiceServer.bindTo(builder).build();
+        servidor.expect(requestTo(BASE + "/answerCallbackQuery")).andRespond(withSuccess());
+        servidor.expect(requestTo(BASE + "/answerCallbackQuery")).andRespond(withSuccess());
+        EscolherCategoriaUseCase quebrado = escolha -> {
+            throw new IllegalStateException("boom");
+        };
+
+        Long offset = new TelegramPolling(builder.build(), TOKEN, recebidas::add, quebrado, false)
+                .tratarLote(List.of(toque(101, "outra coisa"), toque(102, "cat:10:3")), null);
+
+        assertThat(offset).isEqualTo(103L);
+        servidor.verify();
+    }
+
+    @Test
+    void falhaAoEncerrarOToqueNaoTravaOPolling() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
+        MockRestServiceServer servidor = MockRestServiceServer.bindTo(builder).build();
+        servidor.expect(requestTo(BASE + "/answerCallbackQuery")).andRespond(withBadRequest());
+
+        Long offset = new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, false)
+                .tratarLote(List.of(toque(101, "cat:10:3"), update(102, "depois")), null);
+
+        assertThat(escolhas).hasSize(1);
+        assertThat(textosRecebidos()).containsExactly("depois");
+        assertThat(offset).isEqualTo(103L);
     }
 }

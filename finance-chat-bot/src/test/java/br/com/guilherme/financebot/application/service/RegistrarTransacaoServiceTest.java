@@ -222,6 +222,11 @@ class RegistrarTransacaoServiceTest {
                 }
 
                 @Override
+                public Optional<Transacao> buscarPorId(Long usuarioId, Long transacaoId) {
+                    throw new IllegalStateException("banco fora");
+                }
+
+                @Override
                 public List<Transacao> listarNoPeriodo(Long usuarioId, Instant inicio, Instant fim) {
                     throw new IllegalStateException("banco fora");
                 }

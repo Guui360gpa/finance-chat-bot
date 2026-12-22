@@ -19,7 +19,13 @@ public final class TelegramDtos {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Update(@JsonProperty("update_id") long updateId, Message message) {
+    public record Update(@JsonProperty("update_id") long updateId, Message message,
+                         @JsonProperty("callback_query") CallbackQuery callbackQuery) {
+    }
+
+    /** Toque num botão inline: "from" é quem tocou e "message" é a mensagem do bot que tem o botão. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CallbackQuery(String id, From from, Message message, String data) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -14,7 +14,14 @@ public class RegraCategoriaRepositoryEmMemoria implements RegraCategoriaReposito
 
     /** Prepara o cenário do teste. */
     public void adicionar(String palavraChave, Categoria categoria) {
-        regras.add(new RegraCategoria(palavraChave, categoria));
+        salvar(new RegraCategoria(palavraChave, categoria));
+    }
+
+    @Override
+    public void salvar(RegraCategoria regra) {
+        regras.removeIf(r -> r.palavraChave().equals(regra.palavraChave())
+                && r.categoria().getUsuarioId().equals(regra.categoria().getUsuarioId()));
+        regras.add(regra);
     }
 
     @Override

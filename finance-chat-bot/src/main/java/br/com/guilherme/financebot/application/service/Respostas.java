@@ -2,10 +2,12 @@ package br.com.guilherme.financebot.application.service;
 
 import br.com.guilherme.financebot.domain.model.Extrato;
 import br.com.guilherme.financebot.domain.model.Transacao;
+import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Optional;
 
 public final class Respostas {
 
@@ -23,6 +25,11 @@ public final class Respostas {
             "Esse comando ainda não está disponível. Por enquanto, envie despesas e receitas, "
                     + "por exemplo: gastei 45 no mercado";
 
+    /** Não diz se o id não existe ou se é de outra pessoa: isso seria contar o que não é da conta de quem tocou. */
+    static final String ESCOLHA_INVALIDA = "Não encontrei essa transação ou essa categoria, então não mudei nada.";
+
+    static final String TRANSACAO_DESFEITA = "Essa transação foi desfeita, então não mudei a categoria.";
+
     private Respostas() {
     }
 
@@ -39,6 +46,12 @@ public final class Respostas {
     static String perguntaCategoria(String descricao) {
         String assunto = descricao == null ? "" : " de \"" + descricao + "\"";
         return "Não sei a categoria" + assunto + ". Qual é a certa?";
+    }
+
+    static String categoriaEscolhida(Categoria categoria, Optional<String> palavraAprendida) {
+        return "Anotado! " + palavraAprendida
+                .map(palavra -> "Da próxima vez, \"" + palavra + "\" já vai direto para " + categoria.getNome() + ".")
+                .orElse("Categoria: " + categoria.getNome() + ".");
     }
 
     /** Resposta do /hoje: lista do dia e totais. */

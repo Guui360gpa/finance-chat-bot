@@ -11,6 +11,9 @@ public interface CategoriaRepository {
     /** Busca pelo nome exato, que é único por usuário. */
     Optional<Categoria> buscarPorNome(Long usuarioId, String nome);
 
+    /** Só encontra se a categoria for deste usuário. */
+    Optional<Categoria> buscarPorId(Long usuarioId, Long categoriaId);
+
     /** Todas as categorias do usuário, na ordem em que foram criadas. */
     List<Categoria> listarPorUsuario(Long usuarioId);
 

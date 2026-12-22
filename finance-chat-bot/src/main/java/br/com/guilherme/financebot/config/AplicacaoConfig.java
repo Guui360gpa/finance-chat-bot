@@ -8,6 +8,7 @@ import br.com.guilherme.financebot.application.parser.ComandoParser;
 import br.com.guilherme.financebot.application.parser.GastoRegexParser;
 import br.com.guilherme.financebot.application.parser.InterpretadorMensagem;
 import br.com.guilherme.financebot.application.port.in.ConsultarExtratoDoDiaUseCase;
+import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoUseCase;
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
@@ -73,6 +74,18 @@ public class AplicacaoConfig {
                 new ObterOuCriarUsuario(usuarios, categorias, clock), interpretador, registrarTransacao,
                 consultarExtratoDoDia, notificador, clock);
         return new ProcessarMensagemTransacional(new ProcessarMensagemIdempotente(updates, servico));
+    }
+
+    /** Mesma montagem: Transacional( Idempotente( EscolherCategoriaService ) ). */
+    @Bean
+    EscolherCategoriaUseCase escolherCategoriaUseCase(UsuarioRepository usuarios,
+                                                      TransacaoRepository transacoes,
+                                                      CategoriaRepository categorias,
+                                                      RegraCategoriaRepository regras,
+                                                      NotificadorPort notificador,
+                                                      UpdateProcessadoRepository updates) {
+        var servico = new EscolherCategoriaService(usuarios, transacoes, categorias, regras, notificador);
+        return new EscolherCategoriaTransacional(new EscolherCategoriaIdempotente(updates, servico));
     }
 
 

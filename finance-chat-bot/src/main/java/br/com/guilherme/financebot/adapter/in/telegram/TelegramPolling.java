@@ -2,11 +2,12 @@ package br.com.guilherme.financebot.adapter.in.telegram;
 
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.GetUpdatesResposta;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.Update;
-import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
+import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -18,11 +19,13 @@ import java.lang.System.Logger.Level;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
- * Adapter de entrada: long polling no getUpdates. Para cada mensagem de texto chama o
- * ProcessarMensagemUseCase; toda a lógica do bot fica na aplicação.
+ * Adapter de entrada: long polling no getUpdates. Mensagem de texto vai para o
+ * ProcessarMensagemUseCase e toque num botão vai para o EscolherCategoriaUseCase; toda a lógica
+ * do bot fica na aplicação.
  *
  * - Tem o próprio RestClient, com timeout de leitura MAIOR que o do long polling (o do
  *   TelegramNotificador é curto, de propósito).
@@ -45,6 +48,7 @@ public class TelegramPolling implements SmartLifecycle {
     private final RestClient restClient;
     private final String botToken;
     private final ProcessarMensagemUseCase processarMensagem;
+    private final EscolherCategoriaUseCase escolherCategoria;
     private final boolean habilitado;
     private final boolean simularDuplicados;
 
@@ -58,22 +62,24 @@ public class TelegramPolling implements SmartLifecycle {
                            @Value("${telegram.api-base-url:https://api.telegram.org}") String apiBaseUrl,
                            @Value("${telegram.polling.enabled:true}") boolean habilitado,
                            @Value("${telegram.polling.simular-duplicados:false}") boolean simularDuplicados,
-                           ProcessarMensagemUseCase processarMensagem) {
-        this(montarRestClient(builder, apiBaseUrl, botToken), botToken, processarMensagem,
+                           ProcessarMensagemUseCase processarMensagem,
+                           EscolherCategoriaUseCase escolherCategoria) {
+        this(montarRestClient(builder, apiBaseUrl, botToken), botToken, processarMensagem, escolherCategoria,
                 habilitado, simularDuplicados);
     }
 
     /** Usado nos testes. */
     TelegramPolling(RestClient restClient, String botToken, ProcessarMensagemUseCase processarMensagem,
-                    boolean simularDuplicados) {
-        this(restClient, botToken, processarMensagem, true, simularDuplicados);
+                    EscolherCategoriaUseCase escolherCategoria, boolean simularDuplicados) {
+        this(restClient, botToken, processarMensagem, escolherCategoria, true, simularDuplicados);
     }
 
     private TelegramPolling(RestClient restClient, String botToken, ProcessarMensagemUseCase processarMensagem,
-                            boolean habilitado, boolean simularDuplicados) {
+                            EscolherCategoriaUseCase escolherCategoria, boolean habilitado, boolean simularDuplicados) {
         this.restClient = Objects.requireNonNull(restClient);
         this.botToken = exigirToken(botToken);
         this.processarMensagem = Objects.requireNonNull(processarMensagem);
+        this.escolherCategoria = Objects.requireNonNull(escolherCategoria);
         this.habilitado = habilitado;
         this.simularDuplicados = simularDuplicados;
     }
@@ -157,22 +163,51 @@ public class TelegramPolling implements SmartLifecycle {
     Long tratarLote(List<Update> updates, Long offsetAtual) {
         Long novoOffset = offsetAtual;
         for (Update update : updates) {
-            TelegramUpdateMapper.paraMensagem(update).ifPresent(this::processarSemPropagar);
+            tratar(update);
             long proximo = update.updateId() + 1;
             novoOffset = novoOffset == null ? proximo : Math.max(novoOffset, proximo);
         }
         return novoOffset;
     }
 
-    private void processarSemPropagar(MensagemRecebida mensagem) {
+    private void tratar(Update update) {
+        long id = update.updateId();
+        TelegramUpdateMapper.paraMensagem(update)
+                .ifPresent(mensagem -> executarSemPropagar(id, () -> processarMensagem.processar(mensagem)));
+        TelegramUpdateMapper.paraEscolha(update)
+                .ifPresent(escolha -> executarSemPropagar(id, () -> escolherCategoria.escolher(escolha)));
+        if (update.callbackQuery() != null) {
+            encerrarToque(update.callbackQuery().id());
+        }
+    }
+
+    private void executarSemPropagar(long updateId, Runnable casoDeUso) {
         try {
-            processarMensagem.processar(mensagem);
+            casoDeUso.run();
             if (simularDuplicados) {
                 // Só para teste manual da idempotência: entrega o mesmo update de novo.
-                processarMensagem.processar(mensagem);
+                casoDeUso.run();
             }
         } catch (Exception e) {
-            LOG.log(Level.ERROR, "Falha ao processar o update " + mensagem.updateId(), e);
+            LOG.log(Level.ERROR, "Falha ao processar o update " + updateId, e);
+        }
+    }
+
+    /**
+     * Avisa o Telegram que o toque foi tratado. Sem isso, o botão fica com o indicador de
+     * carregando. Vale para todo toque, até os que o bot ignora.
+     * É só acabamento visual: uma falha aqui (por exemplo, toque antigo demais) vira log.
+     */
+    private void encerrarToque(String callbackQueryId) {
+        try {
+            restClient.post()
+                    .uri("/answerCallbackQuery")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("callback_query_id", callbackQueryId))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "answerCallbackQuery falhou: " + ocultarToken(e.getMessage()));
         }
     }
 

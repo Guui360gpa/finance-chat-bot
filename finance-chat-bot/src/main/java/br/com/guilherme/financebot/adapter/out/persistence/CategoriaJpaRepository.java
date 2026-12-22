@@ -10,5 +10,7 @@ public interface CategoriaJpaRepository extends JpaRepository<CategoriaEntity, L
 
     Optional<CategoriaEntity> findByUsuarioIdAndNome(Long usuarioId, String nome);
 
+    Optional<CategoriaEntity> findByIdAndUsuarioId(Long id, Long usuarioId);
+
     List<CategoriaEntity> findByUsuarioIdOrderById(Long usuarioId);
 }

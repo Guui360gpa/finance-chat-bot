@@ -6,9 +6,12 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /** Detalhe do Spring Data: package-private para nada fora deste pacote depender dele. */
 public interface TransacaoJpaRepository extends JpaRepository<TransacaoEntity, Long> {
+
+    Optional<TransacaoEntity> findByIdAndUsuarioId(Long id, Long usuarioId);
 
     /** Intervalo semiaberto [inicio, fim). Usa o índice (usuario_id, ocorrida_em) da migration V1. */
     @Query("""

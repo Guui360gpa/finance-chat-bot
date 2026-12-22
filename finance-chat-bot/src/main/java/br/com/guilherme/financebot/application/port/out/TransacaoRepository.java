@@ -10,6 +10,7 @@ import br.com.guilherme.financebot.domain.model.Transacao;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Porta de saída: o que a aplicação precisa para guardar transações.
@@ -18,8 +19,11 @@ import java.util.List;
  */
 public interface TransacaoRepository {
 
-    //Persiste a transação e devolve a versão salva, já com id.
+    //Persiste a transação (nova ou alterada) e devolve a versão salva, já com id.
     Transacao salvar(Transacao transacao);
+
+    /** Só encontra se a transação for deste usuário. */
+    Optional<Transacao> buscarPorId(Long usuarioId, Long transacaoId);
 
     /**
      * Transações do usuário com ocorridaEm no intervalo semiaberto [inicio, fim), da mais antiga

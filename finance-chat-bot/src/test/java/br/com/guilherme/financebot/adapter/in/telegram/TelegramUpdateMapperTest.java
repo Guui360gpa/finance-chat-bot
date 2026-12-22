@@ -1,9 +1,11 @@
 package br.com.guilherme.financebot.adapter.in.telegram;
 
+import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.CallbackQuery;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.Chat;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.From;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.Message;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.Update;
+import br.com.guilherme.financebot.application.port.in.EscolhaDeCategoria;
 import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +14,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TelegramUpdateMapperTest {
 
     private static Update update(long id, From from, String tipoDoChat, String texto) {
-        return new Update(id, new Message(from, tipoDoChat == null ? null : new Chat(tipoDoChat), texto));
+        return new Update(id, new Message(from, tipoDoChat == null ? null : new Chat(tipoDoChat), texto), null);
+    }
+
+    private static Update toque(From from, Message mensagem, String dados) {
+        return new Update(101, null, new CallbackQuery("cb", from, mensagem, dados));
     }
 
     @Test
@@ -46,7 +52,7 @@ class TelegramUpdateMapperTest {
 
     @Test
     void ignoraUpdateSemMensagem() {
-        assertThat(TelegramUpdateMapper.paraMensagem(new Update(1, null))).isEmpty();
+        assertThat(TelegramUpdateMapper.paraMensagem(new Update(1, null, null))).isEmpty();
     }
 
     @Test
@@ -59,5 +65,27 @@ class TelegramUpdateMapperTest {
     void ignoraMensagemSemRemetenteOuSemChat() {
         assertThat(TelegramUpdateMapper.paraMensagem(update(1, null, "private", "oi"))).isEmpty();
         assertThat(TelegramUpdateMapper.paraMensagem(update(1, new From(999L, "G", null), null, "oi"))).isEmpty();
+    }
+
+    @Test
+    void toqueEmChatPrivadoViraEscolhaDeQuemTocou() {
+        From bot = new From(555L, "Bot", null);
+        Update update = toque(new From(999L, "G", null), new Message(bot, new Chat("private"), "Qual?"), "cat:10:3");
+
+        assertThat(TelegramUpdateMapper.paraEscolha(update)).contains(new EscolhaDeCategoria(101, 999L, 10, 3));
+        assertThat(TelegramUpdateMapper.paraMensagem(update)).isEmpty();
+    }
+
+    @Test
+    void ignoraToqueForaDoChatPrivadoIncompletoOuComDadosEstranhos() {
+        From quem = new From(999L, "G", null);
+        Message privada = new Message(null, new Chat("private"), "Qual?");
+
+        assertThat(TelegramUpdateMapper.paraEscolha(toque(quem, new Message(null, new Chat("group"), "Qual?"), "cat:10:3"))).isEmpty();
+        assertThat(TelegramUpdateMapper.paraEscolha(toque(quem, null, "cat:10:3"))).isEmpty();
+        assertThat(TelegramUpdateMapper.paraEscolha(toque(null, privada, "cat:10:3"))).isEmpty();
+        assertThat(TelegramUpdateMapper.paraEscolha(toque(quem, privada, "xyz"))).isEmpty();
+        assertThat(TelegramUpdateMapper.paraEscolha(toque(quem, privada, null))).isEmpty();
+        assertThat(TelegramUpdateMapper.paraEscolha(update(1, quem, "private", "oi"))).isEmpty();
     }
 }

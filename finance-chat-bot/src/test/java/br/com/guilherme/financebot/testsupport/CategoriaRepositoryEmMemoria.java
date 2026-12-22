@@ -30,6 +30,11 @@ public class CategoriaRepositoryEmMemoria implements CategoriaRepository {
     }
 
     @Override
+    public Optional<Categoria> buscarPorId(Long usuarioId, Long categoriaId) {
+        return listarPorUsuario(usuarioId).stream().filter(c -> c.getId().equals(categoriaId)).findFirst();
+    }
+
+    @Override
     public Optional<Categoria> buscarPorNome(Long usuarioId, String nome) {
         return categorias.stream()
                 .filter(c -> c.getUsuarioId().equals(usuarioId))

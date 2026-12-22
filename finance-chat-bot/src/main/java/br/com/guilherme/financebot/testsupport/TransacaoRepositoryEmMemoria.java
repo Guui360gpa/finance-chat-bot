@@ -8,9 +8,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Fake de TransacaoRepository: guarda em memória e atribui ids como o banco faria. */
+/** Fake de TransacaoRepository: guarda em memória, atribui ids às novas e troca as já salvas, como o banco. */
 public class TransacaoRepositoryEmMemoria implements TransacaoRepository {
 
     private final List<Transacao> salvas = new ArrayList<>();
@@ -18,11 +19,24 @@ public class TransacaoRepositoryEmMemoria implements TransacaoRepository {
 
     @Override
     public Transacao salvar(Transacao t) {
-        Transacao salva = Transacao.reconstituir(sequencia.incrementAndGet(), t.getUsuarioId(), t.getCategoriaId(),
+        Long id = t.getId() == null ? sequencia.incrementAndGet() : t.getId();
+        Transacao salva = Transacao.reconstituir(id, t.getUsuarioId(), t.getCategoriaId(),
                 t.getTipo(), t.getValor(), t.getDescricao(), t.getOcorridaEm(), t.getMensagemOriginal(),
                 t.getDesfeitaEm(), t.getCriadaEm());
+        salvas.removeIf(existente -> existente.getId().equals(id));
         salvas.add(salva);
         return salva;
+    }
+
+    /** Devolve uma cópia: como no banco, mudar o objeto não vale nada sem chamar salvar. */
+    @Override
+    public Optional<Transacao> buscarPorId(Long usuarioId, Long transacaoId) {
+        return salvas.stream()
+                .filter(t -> t.getId().equals(transacaoId) && t.getUsuarioId().equals(usuarioId))
+                .map(t -> Transacao.reconstituir(t.getId(), t.getUsuarioId(), t.getCategoriaId(), t.getTipo(),
+                        t.getValor(), t.getDescricao(), t.getOcorridaEm(), t.getMensagemOriginal(),
+                        t.getDesfeitaEm(), t.getCriadaEm()))
+                .findFirst();
     }
 
     /** Mesma semântica do banco: intervalo [inicio, fim), ordenado por ocorridaEm, desfeitas incluídas. */

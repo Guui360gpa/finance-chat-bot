@@ -23,6 +23,11 @@ public class CategoriaRepositoryAdapter implements CategoriaRepository {
     }
 
     @Override
+    public Optional<Categoria> buscarPorId(Long usuarioId, Long categoriaId) {
+        return jpa.findByIdAndUsuarioId(categoriaId, usuarioId).map(CategoriaMapper::paraDominio);
+    }
+
+    @Override
     public List<Categoria> listarPorUsuario(Long usuarioId) {
         return jpa.findByUsuarioIdOrderById(usuarioId).stream().map(CategoriaMapper::paraDominio).toList();
     }
