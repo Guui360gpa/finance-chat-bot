@@ -20,9 +20,8 @@ spring:
   flyway:
     enabled: true
 
-app:
-  telegram:
-    token: ${TELEGRAM_BOT_TOKEN}
+telegram:
+  bot-token: ${TELEGRAM_BOT_TOKEN}
 
 management:
   endpoints:
