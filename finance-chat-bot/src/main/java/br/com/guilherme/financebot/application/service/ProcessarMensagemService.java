@@ -11,6 +11,7 @@ import br.com.guilherme.financebot.domain.valueobject.Usuario;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Fluxo de entrada: resolve o usuário, interpreta o texto e despacha para o caso de uso certo.
@@ -29,6 +30,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
     private final RegistrarTransacaoUseCase registrarTransacao;
     private final ConsultarExtratoDoDiaUseCase consultarExtratoDoDia;
     private final ListarCategoriasUseCase listarCategorias;
+    private final DefinirOrcamentoUseCase definirOrcamento;
     private final NotificadorPort notificador;
     private final Clock clock;
 
@@ -37,6 +39,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
                                     RegistrarTransacaoUseCase registrarTransacao,
                                     ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
                                     ListarCategoriasUseCase listarCategorias,
+                                    DefinirOrcamentoUseCase definirOrcamento,
                                     NotificadorPort notificador,
                                     Clock clock) {
         this.obterOuCriarUsuario = Objects.requireNonNull(obterOuCriarUsuario);
@@ -44,6 +47,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
         this.registrarTransacao = Objects.requireNonNull(registrarTransacao);
         this.consultarExtratoDoDia = Objects.requireNonNull(consultarExtratoDoDia);
         this.listarCategorias = Objects.requireNonNull(listarCategorias);
+        this.definirOrcamento = Objects.requireNonNull(definirOrcamento);
         this.notificador = Objects.requireNonNull(notificador);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -84,8 +88,22 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
             case HOJE -> notificador.notificar(usuario,
                     Respostas.extratoDoDia(hoje, consultarExtratoDoDia.consultar(usuario, hoje)));
             case CATEGORIAS -> notificador.notificar(usuario, Respostas.categorias(listarCategorias.listar(usuario)));
+            case ORCAMENTO -> notificador.notificar(usuario, tratarOrcamento(usuario, interpretado.argumentos()));
             // Os demais comandos chegam nas próximas etapas.
             default -> notificador.notificar(usuario, Respostas.COMANDO_INDISPONIVEL);
         }
+    }
+
+    /** Devolve a resposta para o usuário. */
+    private String tratarOrcamento(Usuario usuario, String argumentos) {
+        Optional<ArgumentosOrcamento> lidos = ArgumentosOrcamento.interpretar(argumentos);
+        if (lidos.isEmpty()) {
+            return Respostas.COMO_USAR_ORCAMENTO;
+        }
+        if (lidos.get().limite().ehMaiorQue(Transacao.VALOR_MAXIMO)) { // mesmo tamanho de coluna: NUMERIC(12,2)
+            return Respostas.valorAcimaDoLimite();
+        }
+        return Respostas.orcamento(definirOrcamento.definir(
+                new DefinirOrcamentoComando(usuario, lidos.get().categoria(), lidos.get().limite())));
     }
 }

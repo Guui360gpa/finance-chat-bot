@@ -13,6 +13,7 @@ import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
+import br.com.guilherme.financebot.testsupport.OrcamentoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.RegraCategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.UsuarioRepositoryEmMemoria;
@@ -34,6 +35,7 @@ class ProcessarMensagemServiceTest {
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
     private final RegraCategoriaRepositoryEmMemoria regras = new RegraCategoriaRepositoryEmMemoria();
     private final TransacaoRepositoryEmMemoria transacoes = new TransacaoRepositoryEmMemoria();
+    private final OrcamentoRepositoryEmMemoria orcamentos = new OrcamentoRepositoryEmMemoria();
     private final NotificadorFalso notificador = new NotificadorFalso();
 
     private ProcessarMensagemService servico(String instante) {
@@ -48,6 +50,7 @@ class ProcessarMensagemServiceTest {
                 new RegistrarTransacaoService(transacoes, new DicionarioPadraoStrategy(categorias), categorias, canal, clock),
                 new ConsultarExtratoDoDiaService(transacoes),
                 new ListarCategoriasService(categorias, regras),
+                new DefinirOrcamentoService(categorias, orcamentos),
                 canal,
                 clock);
     }
@@ -185,6 +188,39 @@ class ProcessarMensagemServiceTest {
         servico.processar(mensagem("/categorias"));
 
         assertThat(ultimaResposta()).contains("\n- Alimentação: padaria\n");
+    }
+
+    @Test
+    void comandoOrcamentoDefineEDepoisAlteraOLimite() {
+        var servico = servico(MEIO_DIA_EM_SP);
+
+        servico.processar(mensagem("/orcamento alimentacao 800"));
+        assertThat(ultimaResposta()).isEqualTo("Orçamento de Alimentação: R$ 800,00 por mês.");
+
+        servico.processar(mensagem("/orcamento alimentação R$ 1.200,50"));
+        assertThat(ultimaResposta()).isEqualTo("Orçamento de Alimentação alterado de R$ 800,00 para R$ 1.200,50 por mês.");
+
+        servico.processar(mensagem("/orcamento alimentação 1200,50"));
+        assertThat(ultimaResposta()).isEqualTo("Orçamento de Alimentação: R$ 1.200,50 por mês."); // nada mudou
+
+        assertThat(orcamentos.todos()).hasSize(1);
+        assertThat(transacoes.todas()).isEmpty();
+    }
+
+    @Test
+    void comandoOrcamentoComErroExplicaENaoGravaNada() {
+        var servico = servico(MEIO_DIA_EM_SP);
+
+        servico.processar(mensagem("/orcamento"));
+        assertThat(ultimaResposta()).isEqualTo(Respostas.COMO_USAR_ORCAMENTO);
+
+        servico.processar(mensagem("/orcamento pets 100"));
+        assertThat(ultimaResposta()).startsWith("Não encontrei essa categoria. As suas são: Alimentação, ").endsWith(", Outros.");
+
+        servico.processar(mensagem("/orcamento lazer 99999999999"));
+        assertThat(ultimaResposta()).isEqualTo(Respostas.valorAcimaDoLimite());
+
+        assertThat(orcamentos.todos()).isEmpty();
     }
 
     @Test

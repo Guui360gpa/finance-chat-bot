@@ -1,6 +1,7 @@
 package br.com.guilherme.financebot.application.service;
 
 import br.com.guilherme.financebot.application.port.in.CategoriaComPalavras;
+import br.com.guilherme.financebot.application.port.in.ResultadoOrcamento;
 import br.com.guilherme.financebot.domain.model.Extrato;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
@@ -10,6 +11,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 public final class Respostas {
 
@@ -25,7 +27,8 @@ public final class Respostas {
 
             Comandos:
             /hoje mostra o que você registrou hoje
-            /categorias mostra as categorias e o que eu já aprendi""";
+            /categorias mostra as categorias e o que eu já aprendi
+            /orcamento alimentação 800 define quanto você quer gastar por mês numa categoria""";
 
     /** O Telegram recusa mensagens com mais de 4096 caracteres, e as palavras aprendidas só crescem. */
     static final int MAX_PALAVRAS_POR_CATEGORIA = 8;
@@ -33,6 +36,10 @@ public final class Respostas {
     static final String COMANDO_INDISPONIVEL =
             "Esse comando ainda não está disponível. Por enquanto, envie despesas e receitas, "
                     + "por exemplo: gastei 45 no mercado";
+
+    static final String COMO_USAR_ORCAMENTO =
+            "Para definir um orçamento, envie a categoria e o limite do mês. "
+                    + "Exemplo: /orcamento alimentação 800";
 
     /** Não diz se o id não existe ou se é de outra pessoa: isso seria contar o que não é da conta de quem tocou. */
     static final String ESCOLHA_INVALIDA = "Não encontrei essa transação ou essa categoria, então não mudei nada.";
@@ -67,6 +74,26 @@ public final class Respostas {
         return "Anotado! " + palavraAprendida
                 .map(palavra -> "Da próxima vez, \"" + palavra + "\" já vai direto para " + categoria.getNome() + ".")
                 .orElse("Categoria: " + categoria.getNome() + ".");
+    }
+
+    /** Resposta do /orcamento. */
+    static String orcamento(ResultadoOrcamento resultado) {
+        return switch (resultado) {
+            case ResultadoOrcamento.Definido definido -> orcamentoDefinido(definido);
+            case ResultadoOrcamento.CategoriaDesconhecida desconhecida -> desconhecida.disponiveis().isEmpty()
+                    ? "Você ainda não tem categorias."
+                    : "Não encontrei essa categoria. As suas são: " + desconhecida.disponiveis().stream()
+                            .map(Categoria::getNome).collect(Collectors.joining(", ")) + ".";
+        };
+    }
+
+    private static String orcamentoDefinido(ResultadoOrcamento.Definido definido) {
+        String inicio = "Orçamento de " + definido.categoria().getNome();
+        String limite = definido.limite().formatar() + " por mês.";
+        return definido.limiteAnterior()
+                .filter(anterior -> !anterior.equals(definido.limite()))
+                .map(anterior -> inicio + " alterado de " + anterior.formatar() + " para " + limite)
+                .orElse(inicio + ": " + limite);
     }
 
     /** Resposta do /categorias: uma por linha, com as palavras que o usuário ensinou. */

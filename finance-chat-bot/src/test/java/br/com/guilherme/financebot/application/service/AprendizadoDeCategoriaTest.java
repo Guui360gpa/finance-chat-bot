@@ -15,6 +15,7 @@ import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
+import br.com.guilherme.financebot.testsupport.OrcamentoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.RegraCategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.UsuarioRepositoryEmMemoria;
@@ -52,6 +53,7 @@ class AprendizadoDeCategoriaTest {
                     categorias, notificador, clock),
             new ConsultarExtratoDoDiaService(transacoes),
             new ListarCategoriasService(categorias, regras),
+            new DefinirOrcamentoService(categorias, new OrcamentoRepositoryEmMemoria()),
             notificador, clock);
 
     private final EscolherCategoriaUseCase escolherCategoria =

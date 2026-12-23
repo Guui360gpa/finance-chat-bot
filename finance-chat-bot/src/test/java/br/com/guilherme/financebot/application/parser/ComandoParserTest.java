@@ -22,6 +22,7 @@ class ComandoParserTest {
             "/desfazer                   | DESFAZER   | ''",
             "/categorias                 | CATEGORIAS | ''",
             "/orcamento alimentação 800  | ORCAMENTO  | alimentação 800",
+            "/orçamento lazer 200        | ORCAMENTO  | lazer 200",
             "/HOJE                       | HOJE       | ''",
             "/hoje@FinanceChatBot        | HOJE       | ''",
             "/start                      | AJUDA      | ''"

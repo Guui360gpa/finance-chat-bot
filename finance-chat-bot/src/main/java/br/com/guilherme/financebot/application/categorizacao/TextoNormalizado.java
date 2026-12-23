@@ -8,13 +8,13 @@ import java.util.regex.Pattern;
  * Texto pronto para comparação: minúsculo, sem acentos e com as palavras separadas por um espaço.
  * "Farmácia, remédio" vira "farmacia remedio".
  */
-record TextoNormalizado(String valor) {
+public record TextoNormalizado(String valor) {
 
     private static final Pattern ACENTOS = Pattern.compile("\\p{M}+");
     private static final Pattern SEPARADORES = Pattern.compile("[^\\p{L}\\p{N}]+");
 
     /** Texto nulo vira texto vazio. */
-    static TextoNormalizado de(String texto) {
+    public static TextoNormalizado de(String texto) {
         if (texto == null) {
             return new TextoNormalizado("");
         }

@@ -13,7 +13,7 @@ public enum Comando {
     RESUMO("resumo"),
     DESFAZER("desfazer"),
     CATEGORIAS("categorias"),
-    ORCAMENTO("orcamento"),
+    ORCAMENTO("orcamento","orçamento"),
     AJUDA("ajuda","start","help");
 
     private final List<String> nomes;
