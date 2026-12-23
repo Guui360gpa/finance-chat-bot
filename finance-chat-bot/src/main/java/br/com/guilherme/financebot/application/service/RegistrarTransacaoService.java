@@ -18,7 +18,8 @@ import java.util.Optional;
 
 /**
  * Caso de uso: categoriza, registra a transação e confirma ao usuário.
- * Sem categoria, a confirmação vai junto com a pergunta "qual é a certa?".
+ * Com categoria, a confirmação leva um botão para trocá-la, porque o dicionário pode errar.
+ * Sem categoria, vai junto com a pergunta "qual é a certa?".
  * Salva antes de notificar: se o Telegram falhar, o dado não se perde.
  * Java puro: o Clock vem de fora e as dependências são as portas.
  */
@@ -70,7 +71,11 @@ public class RegistrarTransacaoService implements RegistrarTransacaoUseCase {
     }
 
     private void confirmar(Usuario usuario, Transacao salva, Optional<Categoria> categoria, String confirmacao) {
-        List<Categoria> opcoes = categoria.isPresent() ? List.of() : categorias.listarPorUsuario(usuario.getId());
+        if (categoria.isPresent()) {
+            notificador.oferecerTrocaDeCategoria(usuario, confirmacao, salva.getId());
+            return;
+        }
+        List<Categoria> opcoes = categorias.listarPorUsuario(usuario.getId());
         if (opcoes.isEmpty()) {
             notificador.notificar(usuario, confirmacao);
         } else {

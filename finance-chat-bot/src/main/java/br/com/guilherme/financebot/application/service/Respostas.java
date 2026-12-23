@@ -57,6 +57,12 @@ public final class Respostas {
         return "Não sei a categoria" + assunto + ". Qual é a certa?";
     }
 
+    static String perguntaTroca(String descricao, Optional<Categoria> atual) {
+        String assunto = descricao == null ? "" : " de \"" + descricao + "\"";
+        return "Qual é a categoria certa" + assunto + "?"
+                + atual.map(categoria -> " Agora está em " + categoria.getNome() + ".").orElse("");
+    }
+
     static String categoriaEscolhida(Categoria categoria, Optional<String> palavraAprendida) {
         return "Anotado! " + palavraAprendida
                 .map(palavra -> "Da próxima vez, \"" + palavra + "\" já vai direto para " + categoria.getNome() + ".")

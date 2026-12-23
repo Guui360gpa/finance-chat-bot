@@ -9,6 +9,8 @@ import br.com.guilherme.financebot.application.parser.InterpretadorMensagem;
 import br.com.guilherme.financebot.application.port.in.EscolhaDeCategoria;
 import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
+import br.com.guilherme.financebot.application.port.in.PedidoDeTroca;
+import br.com.guilherme.financebot.application.port.in.PedirTrocaDeCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
@@ -55,6 +57,9 @@ class AprendizadoDeCategoriaTest {
     private final EscolherCategoriaUseCase escolherCategoria =
             new EscolherCategoriaService(usuarios, transacoes, categorias, regras, notificador);
 
+    private final PedirTrocaDeCategoriaUseCase pedirTroca =
+            new PedirTrocaDeCategoriaService(usuarios, transacoes, categorias, notificador);
+
     private void escrever(long quem, String texto) {
         processarMensagem.processar(new MensagemRecebida(1L, quem, "Alguém", texto));
     }
@@ -65,6 +70,11 @@ class AprendizadoDeCategoriaTest {
         Categoria opcao = pergunta.opcoes().stream()
                 .filter(c -> c.getNome().equals(nomeDaCategoria)).findFirst().orElseThrow();
         escolherCategoria.escolher(new EscolhaDeCategoria(2L, quem, pergunta.transacaoId(), opcao.getId()));
+    }
+
+    /** Toca em "Trocar categoria" na última confirmação que trouxe o botão. */
+    private void tocarEmTrocarCategoria(long quem) {
+        pedirTroca.pedir(new PedidoDeTroca(3L, quem, notificador.trocasOferecidas().getLast()));
     }
 
     private String categoriaDaUltimaTransacao() {
@@ -106,5 +116,34 @@ class AprendizadoDeCategoriaTest {
 
         assertThat(notificador.perguntas()).hasSize(2);
         assertThat(transacoes.todas().getLast().getCategoriaId()).isNull();
+    }
+
+    @Test
+    void corrigeOQueODicionarioErrouEAprende() {
+        escrever(GUILHERME, "gastei 25 uber até o mercado");
+        assertThat(categoriaDaUltimaTransacao()).isEqualTo("Alimentação"); // o dicionário errou
+
+        tocarEmTrocarCategoria(GUILHERME);
+        tocarEm(GUILHERME, "Transporte");
+        assertThat(categoriaDaUltimaTransacao()).isEqualTo("Transporte");
+
+        escrever(GUILHERME, "gastei 30 uber até o mercado");
+        assertThat(transacoes.todas()).hasSize(2);
+        assertThat(categoriaDaUltimaTransacao()).isEqualTo("Transporte");
+    }
+
+    @Test
+    void aCorrecaoValeMesmoQuandoOutraRegraMaisLongaTambemCasa() {
+        escrever(GUILHERME, "paguei 32 na padaria");
+        tocarEm(GUILHERME, "Alimentação");
+
+        escrever(GUILHERME, "paguei 15 lanche na padaria");
+        tocarEmTrocarCategoria(GUILHERME);
+        tocarEm(GUILHERME, "Lazer");
+
+        escrever(GUILHERME, "paguei 18 lanche na padaria");
+        assertThat(categoriaDaUltimaTransacao()).isEqualTo("Lazer");
+        escrever(GUILHERME, "paguei 9 na padaria");
+        assertThat(categoriaDaUltimaTransacao()).isEqualTo("Alimentação"); // a regra antiga continua
     }
 }

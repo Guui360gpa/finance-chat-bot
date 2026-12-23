@@ -24,4 +24,9 @@ public class NotificadorForaDoAr implements NotificadorPort {
     public void perguntarCategoria(Usuario destinatario, String mensagem, Long transacaoId, List<Categoria> opcoes) {
         throw falha;
     }
+
+    @Override
+    public void oferecerTrocaDeCategoria(Usuario destinatario, String mensagem, Long transacaoId) {
+        throw falha;
+    }
 }

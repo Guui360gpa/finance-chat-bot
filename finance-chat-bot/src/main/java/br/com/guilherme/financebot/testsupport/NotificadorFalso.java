@@ -15,6 +15,7 @@ public class NotificadorFalso implements NotificadorPort {
 
     private final List<Pergunta> perguntas = new ArrayList<>();
     private final List<Envio> enviados = new ArrayList<>();
+    private final List<Long> trocasOferecidas = new ArrayList<>();
 
 
     @Override
@@ -25,6 +26,18 @@ public class NotificadorFalso implements NotificadorPort {
     @Override
     public void perguntarCategoria(Usuario destinatario, String mensagem, Long transacaoId, List<Categoria> opcoes) {
         perguntas.add(new Pergunta(destinatario, mensagem, transacaoId, List.copyOf(opcoes)));
+    }
+
+    /** É uma mensagem comum com um botão a mais, então também conta em enviados(). */
+    @Override
+    public void oferecerTrocaDeCategoria(Usuario destinatario, String mensagem, Long transacaoId) {
+        enviados.add(new Envio(destinatario, mensagem));
+        trocasOferecidas.add(transacaoId);
+    }
+
+    /** Os ids das transações que receberam o botão "Trocar categoria". */
+    public List<Long> trocasOferecidas() {
+        return List.copyOf(trocasOferecidas);
     }
 
     public List<Pergunta> perguntas() {

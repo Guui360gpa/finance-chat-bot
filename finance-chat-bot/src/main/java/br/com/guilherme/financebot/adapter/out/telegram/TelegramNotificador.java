@@ -1,6 +1,7 @@
 package br.com.guilherme.financebot.adapter.out.telegram;
 
 import br.com.guilherme.financebot.adapter.telegram.BotaoCategoria;
+import br.com.guilherme.financebot.adapter.telegram.BotaoTrocarCategoria;
 import br.com.guilherme.financebot.application.port.out.NotificacaoFalhouException;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
@@ -37,6 +38,7 @@ public class TelegramNotificador implements NotificadorPort {
 
     private static final String ENDPOINT_ENVIO = "/sendMessage";
     private static final String TOKEN_OCULTO = "***";
+    private static final String TEXTO_TROCAR_CATEGORIA = "Trocar categoria";
     private static final int BOTOES_POR_LINHA = 2;
     private static final Duration TIMEOUT_CONEXAO = Duration.ofSeconds(5);
     private static final Duration TIMEOUT_LEITURA = Duration.ofSeconds(10);
@@ -69,8 +71,19 @@ public class TelegramNotificador implements NotificadorPort {
         if (opcoes.isEmpty()) {
             throw new IllegalArgumentException("a pergunta precisa de pelo menos uma opção");
         }
+        enviarComBotoes(destinatario, mensagem, montarTeclado(transacaoId, opcoes));
+    }
+
+    @Override
+    public void oferecerTrocaDeCategoria(Usuario destinatario, String mensagem, Long transacaoId) {
+        validar(destinatario, mensagem);
+        enviarComBotoes(destinatario, mensagem, List.of(List.of(Map.of("text", TEXTO_TROCAR_CATEGORIA,
+                "callback_data", new BotaoTrocarCategoria(transacaoId).paraCallbackData()))));
+    }
+
+    private void enviarComBotoes(Usuario destinatario, String mensagem, List<List<Map<String, String>>> teclado) {
         enviar(Map.of("chat_id", destinatario.getTelegramId(), "text", mensagem,
-                "reply_markup", Map.of("inline_keyboard", montarTeclado(transacaoId, opcoes))));
+                "reply_markup", Map.of("inline_keyboard", teclado)));
     }
 
     /** O teclado é uma lista de linhas, e cada linha é uma lista de botões. */

@@ -73,6 +73,21 @@ class TelegramNotificadorTest {
     }
 
     @Test
+    void ofereceATrocaDeCategoriaComUmBotao() {
+        servidor.expect(requestTo(BASE + "/sendMessage"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"chat_id": 999, "text": "Despesa registrada.",
+                         "reply_markup": {"inline_keyboard": [
+                           [{"text": "Trocar categoria", "callback_data": "trocar:10"}]]}}"""))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        notificador.oferecerTrocaDeCategoria(usuario, "Despesa registrada.", 10L);
+
+        servidor.verify();
+    }
+
+    @Test
     void naoPerguntaSemOpcoes() {
         assertThatThrownBy(() -> notificador.perguntarCategoria(usuario, "Qual é a certa?", 10L, List.of()))
                 .isInstanceOf(IllegalArgumentException.class);

@@ -1,6 +1,7 @@
 package br.com.guilherme.financebot.application.categorizacao;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -20,6 +21,29 @@ public final class PalavraChave {
             "em", "num", "numa", "com", "pro", "pra", "para");
 
     private PalavraChave() {
+    }
+
+    /**
+     * Como extrair(descricao), mas garante que a regra nova vença as que o usuário já tem.
+     *
+     * Entre as regras, a mais longa ganha. Com "padaria" já aprendida, corrigir "lanche na padaria"
+     * ensinando só "lanche" não teria efeito: "padaria" continuaria ganhando. Nesse caso a chave é
+     * a descrição inteira, mais longa do que qualquer palavra contida nela.
+     */
+    public static Optional<String> extrair(String descricao, Collection<String> jaAprendidas) {
+        Optional<String> curta = extrair(descricao);
+        if (curta.isEmpty()) {
+            return curta;
+        }
+        TextoNormalizado texto = TextoNormalizado.de(descricao);
+        boolean perderia = jaAprendidas.stream()
+                .filter(outra -> !outra.equals(curta.get()))
+                .map(TextoNormalizado::de)
+                .anyMatch(outra -> outra.tamanho() >= curta.get().length() && texto.contem(outra));
+        if (!perderia) {
+            return curta;
+        }
+        return texto.tamanho() > TAMANHO_MAXIMO ? Optional.empty() : Optional.of(texto.valor());
     }
 
     /** Já normalizada (minúscula e sem acentos). Vazia se a descrição não tiver nenhuma palavra. */

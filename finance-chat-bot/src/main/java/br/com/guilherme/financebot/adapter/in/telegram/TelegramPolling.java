@@ -3,6 +3,7 @@ package br.com.guilherme.financebot.adapter.in.telegram;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.GetUpdatesResposta;
 import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.Update;
 import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
+import br.com.guilherme.financebot.application.port.in.PedirTrocaDeCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,8 +25,8 @@ import java.util.Objects;
 
 /**
  * Adapter de entrada: long polling no getUpdates. Mensagem de texto vai para o
- * ProcessarMensagemUseCase e toque num botão vai para o EscolherCategoriaUseCase; toda a lógica
- * do bot fica na aplicação.
+ * ProcessarMensagemUseCase e toque num botão vai para o EscolherCategoriaUseCase ou o
+ * PedirTrocaDeCategoriaUseCase, conforme o botão; toda a lógica do bot fica na aplicação.
  *
  * - Tem o próprio RestClient, com timeout de leitura MAIOR que o do long polling (o do
  *   TelegramNotificador é curto, de propósito).
@@ -49,6 +50,7 @@ public class TelegramPolling implements SmartLifecycle {
     private final String botToken;
     private final ProcessarMensagemUseCase processarMensagem;
     private final EscolherCategoriaUseCase escolherCategoria;
+    private final PedirTrocaDeCategoriaUseCase pedirTroca;
     private final boolean habilitado;
     private final boolean simularDuplicados;
 
@@ -63,23 +65,27 @@ public class TelegramPolling implements SmartLifecycle {
                            @Value("${telegram.polling.enabled:true}") boolean habilitado,
                            @Value("${telegram.polling.simular-duplicados:false}") boolean simularDuplicados,
                            ProcessarMensagemUseCase processarMensagem,
-                           EscolherCategoriaUseCase escolherCategoria) {
-        this(montarRestClient(builder, apiBaseUrl, botToken), botToken, processarMensagem, escolherCategoria,
+                           EscolherCategoriaUseCase escolherCategoria,
+                           PedirTrocaDeCategoriaUseCase pedirTroca) {
+        this(montarRestClient(builder, apiBaseUrl, botToken), botToken, processarMensagem, escolherCategoria, pedirTroca,
                 habilitado, simularDuplicados);
     }
 
     /** Usado nos testes. */
     TelegramPolling(RestClient restClient, String botToken, ProcessarMensagemUseCase processarMensagem,
-                    EscolherCategoriaUseCase escolherCategoria, boolean simularDuplicados) {
-        this(restClient, botToken, processarMensagem, escolherCategoria, true, simularDuplicados);
+                    EscolherCategoriaUseCase escolherCategoria, PedirTrocaDeCategoriaUseCase pedirTroca,
+                    boolean simularDuplicados) {
+        this(restClient, botToken, processarMensagem, escolherCategoria, pedirTroca, true, simularDuplicados);
     }
 
     private TelegramPolling(RestClient restClient, String botToken, ProcessarMensagemUseCase processarMensagem,
-                            EscolherCategoriaUseCase escolherCategoria, boolean habilitado, boolean simularDuplicados) {
+                            EscolherCategoriaUseCase escolherCategoria, PedirTrocaDeCategoriaUseCase pedirTroca,
+                            boolean habilitado, boolean simularDuplicados) {
         this.restClient = Objects.requireNonNull(restClient);
         this.botToken = exigirToken(botToken);
         this.processarMensagem = Objects.requireNonNull(processarMensagem);
         this.escolherCategoria = Objects.requireNonNull(escolherCategoria);
+        this.pedirTroca = Objects.requireNonNull(pedirTroca);
         this.habilitado = habilitado;
         this.simularDuplicados = simularDuplicados;
     }
@@ -176,6 +182,8 @@ public class TelegramPolling implements SmartLifecycle {
                 .ifPresent(mensagem -> executarSemPropagar(id, () -> processarMensagem.processar(mensagem)));
         TelegramUpdateMapper.paraEscolha(update)
                 .ifPresent(escolha -> executarSemPropagar(id, () -> escolherCategoria.escolher(escolha)));
+        TelegramUpdateMapper.paraPedidoDeTroca(update)
+                .ifPresent(pedido -> executarSemPropagar(id, () -> pedirTroca.pedir(pedido)));
         if (update.callbackQuery() != null) {
             encerrarToque(update.callbackQuery().id());
         }

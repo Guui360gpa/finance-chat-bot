@@ -10,6 +10,7 @@ import br.com.guilherme.financebot.application.parser.InterpretadorMensagem;
 import br.com.guilherme.financebot.application.port.in.ConsultarExtratoDoDiaUseCase;
 import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ListarCategoriasUseCase;
+import br.com.guilherme.financebot.application.port.in.PedirTrocaDeCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoUseCase;
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
@@ -95,5 +96,15 @@ public class AplicacaoConfig {
         return new EscolherCategoriaTransacional(new EscolherCategoriaIdempotente(updates, servico));
     }
 
+    /** Sem a camada Transacional: este caso de uso só pergunta, não há gravações para confirmar juntas. */
+    @Bean
+    PedirTrocaDeCategoriaUseCase pedirTrocaDeCategoriaUseCase(UsuarioRepository usuarios,
+                                                              TransacaoRepository transacoes,
+                                                              CategoriaRepository categorias,
+                                                              NotificadorPort notificador,
+                                                              UpdateProcessadoRepository updates) {
+        return new PedirTrocaDeCategoriaIdempotente(updates,
+                new PedirTrocaDeCategoriaService(usuarios, transacoes, categorias, notificador));
+    }
 
 }

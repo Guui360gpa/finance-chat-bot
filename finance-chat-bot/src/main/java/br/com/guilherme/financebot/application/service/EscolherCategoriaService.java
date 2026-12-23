@@ -68,7 +68,8 @@ public class EscolherCategoriaService implements EscolherCategoriaUseCase {
         transacao.get().categorizar(categoria.get().getId());
         transacoes.salvar(transacao.get());
 
-        Optional<String> palavraChave = PalavraChave.extrair(transacao.get().getDescricao());
+        Optional<String> palavraChave = PalavraChave.extrair(transacao.get().getDescricao(),
+                regras.listarPorUsuario(usuario.getId()).stream().map(RegraCategoria::palavraChave).toList());
         palavraChave.ifPresent(palavra -> regras.salvar(new RegraCategoria(palavra, categoria.get())));
         return Respostas.categoriaEscolhida(categoria.get(), palavraChave);
     }

@@ -122,6 +122,18 @@ class RegistrarTransacaoServiceTest {
         }
 
         @Test
+        void soOfereceATrocaQuandoJaTemCategoria() {
+            categorias.adicionar(1L, "Lazer");
+            servico(MEIO_DIA_EM_SP, SEM_CATEGORIA).registrar(gasto(LocalDate.of(2026, 3, 1)));
+            assertThat(notificador.trocasOferecidas()).isEmpty(); // a pergunta já traz os botões
+
+            Transacao salva = servico(MEIO_DIA_EM_SP, (usuarioId, descricao) -> Optional.of(alimentacao))
+                    .registrar(gasto(LocalDate.of(2026, 3, 1)));
+
+            assertThat(notificador.trocasOferecidas()).containsExactly(salva.getId());
+        }
+
+        @Test
         void semCategoriaRegistraMesmoAssim() {
             servico(MEIO_DIA_EM_SP, SEM_CATEGORIA).registrar(gasto(LocalDate.of(2026, 3, 1)));
 

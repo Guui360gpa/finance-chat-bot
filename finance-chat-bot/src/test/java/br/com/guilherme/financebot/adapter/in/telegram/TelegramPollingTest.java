@@ -8,6 +8,7 @@ import br.com.guilherme.financebot.adapter.in.telegram.TelegramDtos.Update;
 import br.com.guilherme.financebot.application.port.in.EscolhaDeCategoria;
 import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
+import br.com.guilherme.financebot.application.port.in.PedidoDeTroca;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -30,9 +31,10 @@ class TelegramPollingTest {
 
     private final List<MensagemRecebida> recebidas = new ArrayList<>();
     private final List<EscolhaDeCategoria> escolhas = new ArrayList<>();
+    private final List<PedidoDeTroca> pedidos = new ArrayList<>();
 
     private TelegramPolling polling(ProcessarMensagemUseCase casoDeUso, boolean simularDuplicados) {
-        return new TelegramPolling(RestClient.create(), TOKEN, casoDeUso, escolhas::add, simularDuplicados);
+        return new TelegramPolling(RestClient.create(), TOKEN, casoDeUso, escolhas::add, pedidos::add, simularDuplicados);
     }
 
     private static Update update(long id, String texto) {
@@ -100,7 +102,7 @@ class TelegramPollingTest {
     void buscaNoTelegramInterpretaOJsonEConfirmaOOffsetNaProximaChamada() {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
         MockRestServiceServer servidor = MockRestServiceServer.bindTo(builder).build();
-        TelegramPolling polling = new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, false);
+        TelegramPolling polling = new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, pedidos::add, false);
 
         servidor.expect(requestTo(BASE + "/getUpdates?timeout=30"))
                 .andRespond(withSuccess("""
@@ -140,12 +142,26 @@ class TelegramPollingTest {
                 .andExpect(content().json("{\"callback_query_id\":\"4382\"}"))
                 .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
 
-        Long offset = new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, false)
+        Long offset = new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, pedidos::add, false)
                 .buscarEProcessarLote(null);
 
         assertThat(escolhas).containsExactly(new EscolhaDeCategoria(101, 999L, 10, 3));
         assertThat(recebidas).isEmpty();
         assertThat(offset).isEqualTo(102L);
+        servidor.verify();
+    }
+
+    @Test
+    void toqueEmTrocarCategoriaViraPedidoEEncerraOToque() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
+        MockRestServiceServer servidor = MockRestServiceServer.bindTo(builder).build();
+        servidor.expect(requestTo(BASE + "/answerCallbackQuery")).andRespond(withSuccess());
+
+        new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, pedidos::add, false)
+                .tratarLote(List.of(toque(101, "trocar:10")), null);
+
+        assertThat(pedidos).containsExactly(new PedidoDeTroca(101, 999L, 10));
+        assertThat(escolhas).isEmpty();
         servidor.verify();
     }
 
@@ -159,7 +175,7 @@ class TelegramPollingTest {
             throw new IllegalStateException("boom");
         };
 
-        Long offset = new TelegramPolling(builder.build(), TOKEN, recebidas::add, quebrado, false)
+        Long offset = new TelegramPolling(builder.build(), TOKEN, recebidas::add, quebrado, pedidos::add, false)
                 .tratarLote(List.of(toque(101, "outra coisa"), toque(102, "cat:10:3")), null);
 
         assertThat(offset).isEqualTo(103L);
@@ -172,7 +188,7 @@ class TelegramPollingTest {
         MockRestServiceServer servidor = MockRestServiceServer.bindTo(builder).build();
         servidor.expect(requestTo(BASE + "/answerCallbackQuery")).andRespond(withBadRequest());
 
-        Long offset = new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, false)
+        Long offset = new TelegramPolling(builder.build(), TOKEN, recebidas::add, escolhas::add, pedidos::add, false)
                 .tratarLote(List.of(toque(101, "cat:10:3"), update(102, "depois")), null);
 
         assertThat(escolhas).hasSize(1);

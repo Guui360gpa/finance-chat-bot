@@ -82,6 +82,7 @@ class TelegramUpdateMapperTest {
         Message privada = new Message(null, new Chat("private"), "Qual?");
 
         assertThat(TelegramUpdateMapper.paraEscolha(toque(quem, new Message(null, new Chat("group"), "Qual?"), "cat:10:3"))).isEmpty();
+        assertThat(TelegramUpdateMapper.paraPedidoDeTroca(toque(quem, new Message(null, new Chat("group"), "Qual?"), "trocar:10"))).isEmpty();
         assertThat(TelegramUpdateMapper.paraEscolha(toque(quem, null, "cat:10:3"))).isEmpty();
         assertThat(TelegramUpdateMapper.paraEscolha(toque(null, privada, "cat:10:3"))).isEmpty();
         assertThat(TelegramUpdateMapper.paraEscolha(toque(quem, privada, "xyz"))).isEmpty();

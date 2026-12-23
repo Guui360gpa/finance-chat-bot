@@ -21,4 +21,10 @@ public interface NotificadorPort {
      * @param opcoes pelo menos uma categoria, na ordem em que devem aparecer
      */
     void perguntarCategoria(Usuario destinatario, String mensagem, Long transacaoId, List<Categoria> opcoes);
+
+    /**
+     * Envia a mensagem com a opção de trocar a categoria da transação. Se o usuário a usar, o
+     * pedido chega depois, como um novo evento de entrada.
+     */
+    void oferecerTrocaDeCategoria(Usuario destinatario, String mensagem, Long transacaoId);
 }
