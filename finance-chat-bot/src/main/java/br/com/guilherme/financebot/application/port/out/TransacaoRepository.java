@@ -26,6 +26,12 @@ public interface TransacaoRepository {
     Optional<Transacao> buscarPorId(Long usuarioId, Long transacaoId);
 
     /**
+     * A última que o usuário REGISTROU, sem contar as desfeitas. Não é a de data mais recente: um
+     * gasto de "ontem" enviado agora é o último registrado.
+     */
+    Optional<Transacao> buscarUltimaRegistrada(Long usuarioId);
+
+    /**
      * Transações do usuário com ocorridaEm no intervalo semiaberto [inicio, fim), da mais antiga
      * para a mais recente. Inclui as desfeitas: ignorá-las é regra do domínio (Extrato).
      */

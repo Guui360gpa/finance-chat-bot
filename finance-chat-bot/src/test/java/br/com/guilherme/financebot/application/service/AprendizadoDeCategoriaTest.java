@@ -60,6 +60,7 @@ class AprendizadoDeCategoriaTest {
             new ConsultarExtratoDoDiaService(transacoes),
             new ListarCategoriasService(categorias, regras),
             new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
+            new DesfazerUltimaTransacaoService(transacoes, consultarImpacto, notificador, clock),
             notificador, clock);
 
     private final EscolherCategoriaUseCase escolherCategoria =

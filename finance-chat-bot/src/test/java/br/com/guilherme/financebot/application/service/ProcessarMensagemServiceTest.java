@@ -47,15 +47,18 @@ class ProcessarMensagemServiceTest {
 
     private ProcessarMensagemService servico(String instante, NotificadorPort canal) {
         Clock clock = Clock.fixed(Instant.parse(instante), ZoneOffset.UTC);
+        var consultarImpacto = new ConsultarImpactoNoOrcamento(
+                orcamentos, transacoes, categorias, new CalculadoraOrcamento());
         return new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, categorias, clock),
                 new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser())),
                 new RegistrarTransacaoService(transacoes, new DicionarioPadraoStrategy(categorias), categorias,
-                        new ConsultarImpactoNoOrcamento(orcamentos, transacoes, categorias, new CalculadoraOrcamento()), canal,
+                        consultarImpacto, canal,
                         new PublicadorDeEventosFalso(), clock),
                 new ConsultarExtratoDoDiaService(transacoes),
                 new ListarCategoriasService(categorias, regras),
                 new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
+                new DesfazerUltimaTransacaoService(transacoes, consultarImpacto, canal, clock),
                 canal,
                 clock);
     }
@@ -225,6 +228,19 @@ class ProcessarMensagemServiceTest {
 
         servico.processar(mensagem("uber 23,50")); // Transporte não tem orçamento
         assertThat(ultimaResposta()).endsWith("Categoria: Transporte.");
+    }
+
+    @Test
+    void comandoDesfazerTiraDoHojeOUltimoGasto() {
+        var servico = servico(MEIO_DIA_EM_SP);
+        servico.processar(mensagem("gastei 45 no mercado"));
+        servico.processar(mensagem("uber 23,50"));
+
+        servico.processar(mensagem("/desfazer"));
+        assertThat(ultimaResposta()).isEqualTo("Despesa desfeita: R$ 23,50 (uber) em 01/03/2026.");
+
+        servico.processar(mensagem("/hoje"));
+        assertThat(ultimaResposta()).contains("mercado").doesNotContain("uber").contains("Despesas: R$ 45,00");
     }
 
     @Test

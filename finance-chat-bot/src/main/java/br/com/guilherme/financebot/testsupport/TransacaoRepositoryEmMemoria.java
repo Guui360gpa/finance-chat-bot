@@ -39,6 +39,14 @@ public class TransacaoRepositoryEmMemoria implements TransacaoRepository {
                 .findFirst();
     }
 
+    @Override
+    public Optional<Transacao> buscarUltimaRegistrada(Long usuarioId) {
+        return salvas.stream()
+                .filter(t -> t.getUsuarioId().equals(usuarioId) && !t.ehDesfeita())
+                .max(Comparator.comparing(Transacao::getId))
+                .flatMap(t -> buscarPorId(usuarioId, t.getId()));
+    }
+
     /** Mesma semântica do banco: intervalo [inicio, fim), ordenado por ocorridaEm, desfeitas incluídas. */
     @Override
     public List<Transacao> listarNoPeriodo(Long usuarioId, Instant inicio, Instant fim) {

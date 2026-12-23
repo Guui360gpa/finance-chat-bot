@@ -13,6 +13,9 @@ public interface TransacaoJpaRepository extends JpaRepository<TransacaoEntity, L
 
     Optional<TransacaoEntity> findByIdAndUsuarioId(Long id, Long usuarioId);
 
+    /** O id cresce a cada INSERT, então o maior é o da última registrada. */
+    Optional<TransacaoEntity> findFirstByUsuarioIdAndDesfeitaEmIsNullOrderByIdDesc(Long usuarioId);
+
     /** Intervalo semiaberto [inicio, fim). Usa o índice (usuario_id, ocorrida_em) da migration V1. */
     @Query("""
             select t from TransacaoEntity t

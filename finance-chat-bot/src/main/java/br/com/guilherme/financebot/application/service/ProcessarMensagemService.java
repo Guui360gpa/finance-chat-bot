@@ -31,6 +31,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
     private final ConsultarExtratoDoDiaUseCase consultarExtratoDoDia;
     private final ListarCategoriasUseCase listarCategorias;
     private final DefinirOrcamentoUseCase definirOrcamento;
+    private final DesfazerUltimaTransacaoUseCase desfazerUltima;
     private final NotificadorPort notificador;
     private final Clock clock;
 
@@ -40,6 +41,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
                                     ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
                                     ListarCategoriasUseCase listarCategorias,
                                     DefinirOrcamentoUseCase definirOrcamento,
+                                    DesfazerUltimaTransacaoUseCase desfazerUltima,
                                     NotificadorPort notificador,
                                     Clock clock) {
         this.obterOuCriarUsuario = Objects.requireNonNull(obterOuCriarUsuario);
@@ -48,6 +50,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
         this.consultarExtratoDoDia = Objects.requireNonNull(consultarExtratoDoDia);
         this.listarCategorias = Objects.requireNonNull(listarCategorias);
         this.definirOrcamento = Objects.requireNonNull(definirOrcamento);
+        this.desfazerUltima = Objects.requireNonNull(desfazerUltima);
         this.notificador = Objects.requireNonNull(notificador);
         this.clock = Objects.requireNonNull(clock);
     }
@@ -89,6 +92,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
                     Respostas.extratoDoDia(hoje, consultarExtratoDoDia.consultar(usuario, hoje)));
             case CATEGORIAS -> notificador.notificar(usuario, Respostas.categorias(listarCategorias.listar(usuario)));
             case ORCAMENTO -> notificador.notificar(usuario, tratarOrcamento(usuario, interpretado.argumentos()));
+            case DESFAZER -> desfazerUltima.desfazer(usuario);
             // Os demais comandos chegam nas próximas etapas.
             default -> notificador.notificar(usuario, Respostas.COMANDO_INDISPONIVEL);
         }

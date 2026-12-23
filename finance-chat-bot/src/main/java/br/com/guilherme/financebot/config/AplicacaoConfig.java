@@ -9,6 +9,7 @@ import br.com.guilherme.financebot.application.parser.GastoRegexParser;
 import br.com.guilherme.financebot.application.parser.InterpretadorMensagem;
 import br.com.guilherme.financebot.application.port.in.ConsultarExtratoDoDiaUseCase;
 import br.com.guilherme.financebot.application.port.in.DefinirOrcamentoUseCase;
+import br.com.guilherme.financebot.application.port.in.DesfazerUltimaTransacaoUseCase;
 import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ListarCategoriasUseCase;
 import br.com.guilherme.financebot.application.port.in.PedirTrocaDeCategoriaUseCase;
@@ -98,19 +99,27 @@ public class AplicacaoConfig {
     }
 
     @Bean
+    DesfazerUltimaTransacaoUseCase desfazerUltimaTransacaoUseCase(TransacaoRepository transacoes,
+                                                                  ConsultarImpactoNoOrcamento consultarImpacto,
+                                                                  NotificadorPort notificador, Clock clock) {
+        return new DesfazerUltimaTransacaoService(transacoes, consultarImpacto, notificador, clock);
+    }
+
+    @Bean
     ProcessarMensagemUseCase processarMensagemUseCase(UsuarioRepository usuarios,
                                                       CategoriaRepository categorias,
                                                       RegistrarTransacaoUseCase registrarTransacao,
                                                       ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
                                                       ListarCategoriasUseCase listarCategorias,
                                                       DefinirOrcamentoUseCase definirOrcamento,
+                                                      DesfazerUltimaTransacaoUseCase desfazerUltima,
                                                       NotificadorPort notificador,
                                                       UpdateProcessadoRepository updates,
                                                       Clock clock) {
         var interpretador = new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser()));
         var servico = new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, categorias, clock), interpretador, registrarTransacao,
-                consultarExtratoDoDia, listarCategorias, definirOrcamento, notificador, clock);
+                consultarExtratoDoDia, listarCategorias, definirOrcamento, desfazerUltima, notificador, clock);
         return new ProcessarMensagemTransacional(new ProcessarMensagemIdempotente(updates, servico));
     }
 

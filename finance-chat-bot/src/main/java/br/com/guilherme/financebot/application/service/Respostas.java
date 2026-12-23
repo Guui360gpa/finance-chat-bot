@@ -10,6 +10,7 @@ import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.NivelAlerta;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.List;
@@ -34,7 +35,8 @@ public final class Respostas {
             Comandos:
             /hoje mostra o que você registrou hoje
             /categorias mostra as categorias e o que eu já aprendi
-            /orcamento alimentação 800 define quanto você quer gastar por mês numa categoria""";
+            /orcamento alimentação 800 define quanto você quer gastar por mês numa categoria
+            /desfazer desfaz a última transação que você registrou""";
 
     /** O Telegram recusa mensagens com mais de 4096 caracteres, e as palavras aprendidas só crescem. */
     static final int MAX_PALAVRAS_POR_CATEGORIA = 8;
@@ -46,6 +48,8 @@ public final class Respostas {
     static final String COMO_USAR_ORCAMENTO =
             "Para definir um orçamento, envie a categoria e o limite do mês. "
                     + "Exemplo: /orcamento alimentação 800";
+
+    static final String NADA_PARA_DESFAZER = "Você não tem nenhuma transação para desfazer.";
 
     /** Não diz se o id não existe ou se é de outra pessoa: isso seria contar o que não é da conta de quem tocou. */
     static final String ESCOLHA_INVALIDA = "Não encontrei essa transação ou essa categoria, então não mudei nada.";
@@ -100,6 +104,13 @@ public final class Respostas {
                 .filter(anterior -> !anterior.equals(definido.limite()))
                 .map(anterior -> inicio + " alterado de " + anterior.formatar() + " para " + limite)
                 .orElse(inicio + ": " + limite);
+    }
+
+    /** Resposta do /desfazer. Mostra qual foi, para a pessoa perceber se não era a que ela esperava. */
+    static String transacaoDesfeita(Transacao transacao, ZoneId fuso) {
+        String descricao = transacao.getDescricao() == null ? "" : " (" + transacao.getDescricao() + ")";
+        return (transacao.ehDespesa() ? "Despesa" : "Receita") + " desfeita: " + transacao.getValor().formatar()
+                + descricao + " em " + LocalDate.ofInstant(transacao.getOcorridaEm(), fuso).format(DATA_BR) + ".";
     }
 
     /** Entra na resposta de cada gasto: quanto do orçamento já foi. */

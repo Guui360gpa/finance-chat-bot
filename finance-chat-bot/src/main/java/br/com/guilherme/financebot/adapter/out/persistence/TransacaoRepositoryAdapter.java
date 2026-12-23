@@ -30,6 +30,11 @@ public class TransacaoRepositoryAdapter implements TransacaoRepository {
     }
 
     @Override
+    public Optional<Transacao> buscarUltimaRegistrada(Long usuarioId) {
+        return jpa.findFirstByUsuarioIdAndDesfeitaEmIsNullOrderByIdDesc(usuarioId).map(TransacaoMapper::paraDominio);
+    }
+
+    @Override
     public List<Transacao> listarNoPeriodo(Long usuarioId, Instant inicio, Instant fim) {
         return jpa.buscarNoPeriodo(usuarioId, inicio, fim).stream()
                 .map(TransacaoMapper::paraDominio)
