@@ -14,4 +14,7 @@ public interface AlertaEnviadoRepository {
 
     /** Esquece todos os alertas do orçamento, para eles poderem ser enviados outra vez. */
     void esquecer(Long orcamentoId);
+
+    /** Esquece só este alerta. Se ele nunca foi enviado, não faz nada. */
+    void esquecer(Long orcamentoId, YearMonth mes, NivelAlerta nivel);
 }

@@ -101,8 +101,9 @@ public class AplicacaoConfig {
     @Bean
     DesfazerUltimaTransacaoUseCase desfazerUltimaTransacaoUseCase(TransacaoRepository transacoes,
                                                                   ConsultarImpactoNoOrcamento consultarImpacto,
+                                                                  AlertaEnviadoRepository alertas,
                                                                   NotificadorPort notificador, Clock clock) {
-        return new DesfazerUltimaTransacaoService(transacoes, consultarImpacto, notificador, clock);
+        return new DesfazerUltimaTransacaoService(transacoes, consultarImpacto, alertas, notificador, clock);
     }
 
     @Bean

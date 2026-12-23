@@ -27,6 +27,11 @@ public enum NivelAlerta {
         return Arrays.stream(values()).filter(nivel -> nivel.percentual <= percentual).toList();
     }
 
+    /** Os níveis que ainda não foram alcançados: com 85%, só LIMITE. */
+    public static List<NivelAlerta> naoAlcancadosCom(long percentualConsumido) {
+        return Arrays.stream(values()).filter(nivel -> percentualConsumido < nivel.percentual).toList();
+    }
+
     /** O nível mais alto já alcançado: com 120%, só LIMITE, e não os dois. Vazio abaixo do primeiro. */
     public static Optional<NivelAlerta> alcancadoCom(long percentualConsumido) {
         return Arrays.stream(values())

@@ -2,6 +2,7 @@ package br.com.guilherme.financebot.domain.valueobject;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -32,5 +33,10 @@ public record ConsumoOrcamento(Dinheiro limite, Dinheiro gasto) {
     /** Vazio enquanto o gasto não chegar ao primeiro nível de alerta. */
     public Optional<NivelAlerta> nivelAlcancado() {
         return NivelAlerta.alcancadoCom(percentual());
+    }
+
+    /** Os níveis de alerta que o gasto ainda não alcançou, ou que deixou de alcançar. */
+    public List<NivelAlerta> niveisNaoAlcancados() {
+        return NivelAlerta.naoAlcancadosCom(percentual());
     }
 }

@@ -58,7 +58,8 @@ class ProcessarMensagemServiceTest {
                 new ConsultarExtratoDoDiaService(transacoes),
                 new ListarCategoriasService(categorias, regras),
                 new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
-                new DesfazerUltimaTransacaoService(transacoes, consultarImpacto, canal, clock),
+                new DesfazerUltimaTransacaoService(transacoes, consultarImpacto,
+                        new AlertaEnviadoRepositoryEmMemoria(), canal, clock),
                 canal,
                 clock);
     }

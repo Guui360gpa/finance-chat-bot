@@ -29,4 +29,9 @@ public class AlertaEnviadoRepositoryEmMemoria implements AlertaEnviadoRepository
     public void esquecer(Long orcamentoId) {
         enviados.removeIf(alerta -> alerta.orcamentoId().equals(orcamentoId));
     }
+
+    @Override
+    public void esquecer(Long orcamentoId, YearMonth mes, NivelAlerta nivel) {
+        enviados.remove(new Alerta(orcamentoId, mes, nivel));
+    }
 }
