@@ -4,7 +4,9 @@ import br.com.guilherme.financebot.application.port.in.DefinirOrcamentoComando;
 import br.com.guilherme.financebot.application.port.in.ResultadoOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
+import br.com.guilherme.financebot.domain.valueobject.NivelAlerta;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
+import br.com.guilherme.financebot.testsupport.AlertaEnviadoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.OrcamentoRepositoryEmMemoria;
 import org.junit.jupiter.api.Test;
@@ -12,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -24,7 +27,8 @@ class DefinirOrcamentoServiceTest {
             ZoneId.of("America/Sao_Paulo"), Instant.parse("2026-01-01T00:00:00Z"));
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
     private final OrcamentoRepositoryEmMemoria orcamentos = new OrcamentoRepositoryEmMemoria();
-    private final DefinirOrcamentoService servico = new DefinirOrcamentoService(categorias, orcamentos);
+    private final AlertaEnviadoRepositoryEmMemoria alertas = new AlertaEnviadoRepositoryEmMemoria();
+    private final DefinirOrcamentoService servico = new DefinirOrcamentoService(categorias, orcamentos, alertas);
 
     private final Categoria doOutro = categorias.adicionar(2L, "Pets");
     private final Categoria alimentacao = categorias.adicionar(1L, "Alimentação");
@@ -64,6 +68,24 @@ class DefinirOrcamentoServiceTest {
             assertThat(o.getId()).isEqualTo(id);
             assertThat(o.getLimite()).isEqualTo(Dinheiro.de("1000"));
         });
+    }
+
+    @Test
+    void limiteNovoEsqueceOsAlertasSoDaqueleOrcamento() {
+        YearMonth marco = YearMonth.of(2026, 3);
+        definir("alimentação", "800");
+        definir("lazer", "200");
+        Long idAlimentacao = orcamentos.buscarPorCategoria(1L, alimentacao.getId()).orElseThrow().getId();
+        Long idLazer = orcamentos.buscarPorCategoria(1L, lazer.getId()).orElseThrow().getId();
+        alertas.registrar(idAlimentacao, marco, NivelAlerta.ATENCAO);
+        alertas.registrar(idLazer, marco, NivelAlerta.ATENCAO);
+
+        definir("alimentação", "800"); // o mesmo valor: nada mudou
+        assertThat(alertas.foiEnviado(idAlimentacao, marco, NivelAlerta.ATENCAO)).isTrue();
+
+        definir("alimentação", "1000");
+        assertThat(alertas.foiEnviado(idAlimentacao, marco, NivelAlerta.ATENCAO)).isFalse();
+        assertThat(alertas.foiEnviado(idLazer, marco, NivelAlerta.ATENCAO)).isTrue();
     }
 
     @Test

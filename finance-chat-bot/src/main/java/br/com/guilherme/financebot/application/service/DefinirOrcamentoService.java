@@ -4,6 +4,7 @@ import br.com.guilherme.financebot.application.categorizacao.TextoNormalizado;
 import br.com.guilherme.financebot.application.port.in.DefinirOrcamentoComando;
 import br.com.guilherme.financebot.application.port.in.DefinirOrcamentoUseCase;
 import br.com.guilherme.financebot.application.port.in.ResultadoOrcamento;
+import br.com.guilherme.financebot.application.port.out.AlertaEnviadoRepository;
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
 import br.com.guilherme.financebot.application.port.out.OrcamentoRepository;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
@@ -14,15 +15,23 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Caso de uso: cria o orçamento da categoria ou altera o limite do que já existe. */
+/**
+ * Caso de uso: cria o orçamento da categoria ou altera o limite do que já existe.
+ *
+ * Com um limite novo, os alertas já enviados deixam de valer: 80% de R$ 1.000 é outro aviso, diferente
+ * dos 80% de R$ 100.
+ */
 public class DefinirOrcamentoService implements DefinirOrcamentoUseCase {
 
     private final CategoriaRepository categorias;
     private final OrcamentoRepository orcamentos;
+    private final AlertaEnviadoRepository alertas;
 
-    public DefinirOrcamentoService(CategoriaRepository categorias, OrcamentoRepository orcamentos) {
+    public DefinirOrcamentoService(CategoriaRepository categorias, OrcamentoRepository orcamentos,
+                                   AlertaEnviadoRepository alertas) {
         this.categorias = Objects.requireNonNull(categorias, "categorias não pode ser nulo");
         this.orcamentos = Objects.requireNonNull(orcamentos, "orcamentos não pode ser nulo");
+        this.alertas = Objects.requireNonNull(alertas, "alertas não pode ser nulo");
     }
 
     @Override
@@ -46,6 +55,9 @@ public class DefinirOrcamentoService implements DefinirOrcamentoUseCase {
         if (existente.isPresent()) {
             existente.get().alterarLimite(limite);
             orcamentos.salvar(existente.get());
+            if (!anterior.get().equals(limite)) {
+                alertas.esquecer(existente.get().getId());
+            }
         } else {
             orcamentos.salvar(Orcamento.novo(categoria.getUsuarioId(), categoria.getId(), limite));
         }

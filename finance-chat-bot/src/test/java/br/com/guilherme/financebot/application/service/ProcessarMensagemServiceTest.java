@@ -10,6 +10,7 @@ import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
+import br.com.guilherme.financebot.testsupport.AlertaEnviadoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
@@ -52,7 +53,7 @@ class ProcessarMensagemServiceTest {
                         new PublicadorDeEventosFalso(), clock),
                 new ConsultarExtratoDoDiaService(transacoes),
                 new ListarCategoriasService(categorias, regras),
-                new DefinirOrcamentoService(categorias, orcamentos),
+                new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
                 canal,
                 clock);
     }

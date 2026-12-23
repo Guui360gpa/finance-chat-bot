@@ -8,6 +8,7 @@ import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.Orcamento;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
+import br.com.guilherme.financebot.testsupport.AlertaEnviadoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -32,8 +34,9 @@ class VerificarOrcamentoServiceTest {
     private final OrcamentoRepositoryEmMemoria orcamentos = new OrcamentoRepositoryEmMemoria();
     private final TransacaoRepositoryEmMemoria transacoes = new TransacaoRepositoryEmMemoria();
     private final NotificadorFalso notificador = new NotificadorFalso();
+    private final AlertaEnviadoRepositoryEmMemoria alertas = new AlertaEnviadoRepositoryEmMemoria();
     private final VerificarOrcamentoService servico = new VerificarOrcamentoService(
-            orcamentos, transacoes, categorias, new CalculadoraOrcamento(), notificador);
+            orcamentos, transacoes, categorias, alertas, new CalculadoraOrcamento(), notificador);
 
     private final Categoria alimentacao = categorias.adicionar(1L, "Alimentação");
     private final Categoria lazer = categorias.adicionar(1L, "Lazer");
@@ -72,14 +75,63 @@ class VerificarOrcamentoServiceTest {
                 "Atenção: você já gastou 85% do orçamento de Alimentação de março (R$ 680,00 de R$ 800,00)."));
     }
 
-    @Test
-    void avisaAoAtingirEAoPassarDoLimite() {
-        gastar("800", MARCO);
-        gastar("0.01", MARCO);
+    private List<String> mensagens() {
+        return notificador.enviados().stream().map(NotificadorFalso.Envio::mensagem).toList();
+    }
 
-        assertThat(notificador.enviados()).extracting(NotificadorFalso.Envio::mensagem).containsExactly(
-                "Você atingiu o orçamento de Alimentação de março: R$ 800,00 de R$ 800,00.",
-                "Você passou do orçamento de Alimentação de março: R$ 800,01 de R$ 800,00.");
+    @Test
+    void avisaAoAtingirOLimiteExato() {
+        gastar("800", MARCO);
+
+        assertThat(mensagens()).containsExactly(
+                "Você atingiu o orçamento de Alimentação de março: R$ 800,00 de R$ 800,00.");
+    }
+
+    @Test
+    void cadaNivelEhAvisadoUmaVezSoNoMes() {
+        gastar("640", MARCO);
+        gastar("10", MARCO);
+        gastar("10", MARCO);
+        assertThat(mensagens()).hasSize(1);
+
+        gastar("200", MARCO);
+        gastar("10", MARCO);
+        assertThat(mensagens()).hasSize(2);
+        assertThat(mensagens().getLast()).isEqualTo(
+                "Você passou do orçamento de Alimentação de março: R$ 860,00 de R$ 800,00.");
+    }
+
+    @Test
+    void noMesSeguinteAvisaDeNovo() {
+        gastar("640", MARCO);
+        gastar("640", "2026-04-10T15:00:00Z");
+
+        assertThat(mensagens()).hasSize(2);
+        assertThat(mensagens().getLast()).contains("de abril");
+    }
+
+    @Test
+    void quemJaSoubeDos100PorCentoNaoOuveDepoisSobreOs80() {
+        Transacao grande = gravar(TipoTransacao.DESPESA, "200", alimentacao, MARCO);
+        gastar("650", MARCO); // vai direto a 106%
+        assertThat(mensagens()).hasSize(1);
+
+        grande.categorizar(lazer.getId()); // sai de Alimentação, que volta para 81%
+        transacoes.salvar(grande);
+        gastar("5", MARCO);
+
+        assertThat(mensagens()).hasSize(1);
+    }
+
+    @Test
+    void seOTelegramFalharOProximoGastoTentaDeNovo() {
+        var semTelegram = new VerificarOrcamentoService(orcamentos, transacoes, categorias, alertas,
+                new CalculadoraOrcamento(), new NotificadorForaDoAr(new NotificacaoFalhouException("fora do ar")));
+        semTelegram.verificar(usuario, gravar(TipoTransacao.DESPESA, "640", alimentacao, MARCO));
+
+        gastar("10", MARCO);
+
+        assertThat(mensagens()).hasSize(1);
     }
 
     @Test
@@ -105,7 +157,7 @@ class VerificarOrcamentoServiceTest {
 
     @Test
     void falhaDoTelegramNaoSobe() {
-        var semTelegram = new VerificarOrcamentoService(orcamentos, transacoes, categorias, new CalculadoraOrcamento(),
+        var semTelegram = new VerificarOrcamentoService(orcamentos, transacoes, categorias, alertas, new CalculadoraOrcamento(),
                 new NotificadorForaDoAr(new NotificacaoFalhouException("fora do ar")));
 
         assertThatCode(() -> semTelegram.verificar(usuario, gravar(TipoTransacao.DESPESA, "900", alimentacao, MARCO)))

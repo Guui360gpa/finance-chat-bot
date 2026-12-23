@@ -2,6 +2,7 @@ package br.com.guilherme.financebot.domain.valueobject;
 
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 
 /** Os pontos do orçamento em que o usuário é avisado. */
@@ -19,6 +20,11 @@ public enum NivelAlerta {
     /** O mesmo número que vai para a coluna alerta_enviado.nivel. */
     public int percentual() {
         return percentual;
+    }
+
+    /** Este nível e os que vêm antes dele: LIMITE inclui ATENCAO. */
+    public List<NivelAlerta> ateAqui() {
+        return Arrays.stream(values()).filter(nivel -> nivel.percentual <= percentual).toList();
     }
 
     /** O nível mais alto já alcançado: com 120%, só LIMITE, e não os dois. Vazio abaixo do primeiro. */

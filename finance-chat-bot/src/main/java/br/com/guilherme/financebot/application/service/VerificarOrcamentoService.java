@@ -1,6 +1,7 @@
 package br.com.guilherme.financebot.application.service;
 
 import br.com.guilherme.financebot.application.port.in.VerificarOrcamentoUseCase;
+import br.com.guilherme.financebot.application.port.out.AlertaEnviadoRepository;
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
 import br.com.guilherme.financebot.application.port.out.NotificacaoFalhouException;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
@@ -10,6 +11,7 @@ import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.ConsumoOrcamento;
+import br.com.guilherme.financebot.domain.valueobject.NivelAlerta;
 import br.com.guilherme.financebot.domain.valueobject.Orcamento;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
 
@@ -25,6 +27,9 @@ import java.util.Optional;
  *
  * O mês é o da TRANSAÇÃO, no fuso do usuário, e não o mês atual: um gasto de "ontem" registrado no
  * dia 1 conta para o mês anterior.
+ *
+ * Cada nível é avisado uma vez só por mês. O alerta só é registrado DEPOIS de entregue: se o Telegram
+ * estiver fora do ar, o próximo gasto tenta de novo.
  */
 public class VerificarOrcamentoService implements VerificarOrcamentoUseCase {
 
@@ -33,15 +38,17 @@ public class VerificarOrcamentoService implements VerificarOrcamentoUseCase {
     private final OrcamentoRepository orcamentos;
     private final TransacaoRepository transacoes;
     private final CategoriaRepository categorias;
+    private final AlertaEnviadoRepository alertas;
     private final CalculadoraOrcamento calculadora;
     private final NotificadorPort notificador;
 
     public VerificarOrcamentoService(OrcamentoRepository orcamentos, TransacaoRepository transacoes,
-                                     CategoriaRepository categorias, CalculadoraOrcamento calculadora,
-                                     NotificadorPort notificador) {
+                                     CategoriaRepository categorias, AlertaEnviadoRepository alertas,
+                                     CalculadoraOrcamento calculadora, NotificadorPort notificador) {
         this.orcamentos = Objects.requireNonNull(orcamentos, "orcamentos não pode ser nulo");
         this.transacoes = Objects.requireNonNull(transacoes, "transacoes não pode ser nulo");
         this.categorias = Objects.requireNonNull(categorias, "categorias não pode ser nulo");
+        this.alertas = Objects.requireNonNull(alertas, "alertas não pode ser nulo");
         this.calculadora = Objects.requireNonNull(calculadora, "calculadora não pode ser nula");
         this.notificador = Objects.requireNonNull(notificador, "notificador não pode ser nulo");
     }
@@ -63,8 +70,18 @@ public class VerificarOrcamentoService implements VerificarOrcamentoUseCase {
         ZoneId fuso = usuario.getFusoHorario();
         YearMonth mes = YearMonth.from(transacao.getOcorridaEm().atZone(fuso));
         ConsumoOrcamento consumo = calculadora.calcular(orcamento.get(), transacoesDoMes(usuario, mes));
-        consumo.nivelAlcancado().ifPresent(nivel ->
-                notificar(usuario, Respostas.alertaOrcamento(categoria.get(), mes, consumo, nivel)));
+        consumo.nivelAlcancado()
+                .filter(nivel -> !alertas.foiEnviado(orcamento.get().getId(), mes, nivel))
+                .ifPresent(nivel -> {
+                    if (notificar(usuario, Respostas.alertaOrcamento(categoria.get(), mes, consumo, nivel))) {
+                        registrar(orcamento.get(), mes, nivel);
+                    }
+                });
+    }
+
+    /** Marca também os níveis abaixo: quem já soube dos 100% não precisa ouvir depois sobre os 80%. */
+    private void registrar(Orcamento orcamento, YearMonth mes, NivelAlerta nivel) {
+        nivel.ateAqui().forEach(ateEste -> alertas.registrar(orcamento.getId(), mes, ateEste));
     }
 
     /** Intervalo semiaberto [dia 1, dia 1 do mês seguinte), como no ConsultarExtratoDoDiaService. */
@@ -75,12 +92,15 @@ public class VerificarOrcamentoService implements VerificarOrcamentoUseCase {
         return transacoes.listarNoPeriodo(usuario.getId(), inicio, fim);
     }
 
-    private void notificar(Usuario usuario, String mensagem) {
+    /** Diz se a mensagem foi entregue. */
+    private boolean notificar(Usuario usuario, String mensagem) {
         try {
             notificador.notificar(usuario, mensagem);
+            return true;
         } catch (NotificacaoFalhouException e) {
             LOG.log(System.Logger.Level.WARNING,
                     "Não foi possível notificar o usuário " + usuario.getId() + ": " + e.getMessage());
+            return false;
         }
     }
 }

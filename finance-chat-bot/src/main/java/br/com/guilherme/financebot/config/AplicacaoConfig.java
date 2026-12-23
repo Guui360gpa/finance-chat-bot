@@ -15,6 +15,7 @@ import br.com.guilherme.financebot.application.port.in.PedirTrocaDeCategoriaUseC
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoUseCase;
 import br.com.guilherme.financebot.application.port.in.VerificarOrcamentoUseCase;
+import br.com.guilherme.financebot.application.port.out.AlertaEnviadoRepository;
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.application.port.out.OrcamentoRepository;
@@ -75,15 +76,18 @@ public class AplicacaoConfig {
     }
 
     @Bean
-    DefinirOrcamentoUseCase definirOrcamentoUseCase(CategoriaRepository categorias, OrcamentoRepository orcamentos) {
-        return new DefinirOrcamentoService(categorias, orcamentos);
+    DefinirOrcamentoUseCase definirOrcamentoUseCase(CategoriaRepository categorias, OrcamentoRepository orcamentos,
+                                                    AlertaEnviadoRepository alertas) {
+        return new DefinirOrcamentoService(categorias, orcamentos, alertas);
     }
 
     /** Chamado pelo VerificarOrcamentoListener, que já abre a própria transação. */
     @Bean
     VerificarOrcamentoUseCase verificarOrcamentoUseCase(OrcamentoRepository orcamentos, TransacaoRepository transacoes,
-                                                        CategoriaRepository categorias, NotificadorPort notificador) {
-        return new VerificarOrcamentoService(orcamentos, transacoes, categorias, new CalculadoraOrcamento(), notificador);
+                                                        CategoriaRepository categorias, AlertaEnviadoRepository alertas,
+                                                        NotificadorPort notificador) {
+        return new VerificarOrcamentoService(orcamentos, transacoes, categorias, alertas,
+                new CalculadoraOrcamento(), notificador);
     }
 
     @Bean
