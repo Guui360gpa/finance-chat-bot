@@ -60,9 +60,11 @@ public class AplicacaoConfig {
     RegistrarTransacaoUseCase registrarTransacaoUseCase(TransacaoRepository transacoes,
                                                         CategorizadorStrategy categorizador,
                                                         CategoriaRepository categorias,
+                                                        ConsultarImpactoNoOrcamento consultarImpacto,
                                                         NotificadorPort notificador,
                                                         PublicadorDeEventos eventos, Clock clock) {
-        return new RegistrarTransacaoService(transacoes, categorizador, categorias, notificador, eventos, clock);
+        return new RegistrarTransacaoService(transacoes, categorizador, categorias, consultarImpacto,
+                notificador, eventos, clock);
     }
 
     @Bean
@@ -81,13 +83,18 @@ public class AplicacaoConfig {
         return new DefinirOrcamentoService(categorias, orcamentos, alertas);
     }
 
+    @Bean
+    ConsultarImpactoNoOrcamento consultarImpactoNoOrcamento(OrcamentoRepository orcamentos,
+                                                            TransacaoRepository transacoes,
+                                                            CategoriaRepository categorias) {
+        return new ConsultarImpactoNoOrcamento(orcamentos, transacoes, categorias, new CalculadoraOrcamento());
+    }
+
     /** Chamado pelo VerificarOrcamentoListener, que já abre a própria transação. */
     @Bean
-    VerificarOrcamentoUseCase verificarOrcamentoUseCase(OrcamentoRepository orcamentos, TransacaoRepository transacoes,
-                                                        CategoriaRepository categorias, AlertaEnviadoRepository alertas,
-                                                        NotificadorPort notificador) {
-        return new VerificarOrcamentoService(orcamentos, transacoes, categorias, alertas,
-                new CalculadoraOrcamento(), notificador);
+    VerificarOrcamentoUseCase verificarOrcamentoUseCase(ConsultarImpactoNoOrcamento consultarImpacto,
+                                                        AlertaEnviadoRepository alertas, NotificadorPort notificador) {
+        return new VerificarOrcamentoService(consultarImpacto, alertas, notificador);
     }
 
     @Bean
@@ -113,10 +120,12 @@ public class AplicacaoConfig {
                                                       TransacaoRepository transacoes,
                                                       CategoriaRepository categorias,
                                                       RegraCategoriaRepository regras,
+                                                      ConsultarImpactoNoOrcamento consultarImpacto,
                                                       NotificadorPort notificador,
                                                       PublicadorDeEventos eventos,
                                                       UpdateProcessadoRepository updates) {
-        var servico = new EscolherCategoriaService(usuarios, transacoes, categorias, regras, notificador, eventos);
+        var servico = new EscolherCategoriaService(usuarios, transacoes, categorias, regras,
+                consultarImpacto, notificador, eventos);
         return new EscolherCategoriaTransacional(new EscolherCategoriaIdempotente(updates, servico));
     }
 

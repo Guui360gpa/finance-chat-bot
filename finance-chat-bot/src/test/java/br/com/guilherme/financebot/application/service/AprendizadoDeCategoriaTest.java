@@ -12,6 +12,7 @@ import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
 import br.com.guilherme.financebot.application.port.in.PedidoDeTroca;
 import br.com.guilherme.financebot.application.port.in.PedirTrocaDeCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
+import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.testsupport.AlertaEnviadoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
@@ -43,6 +44,9 @@ class AprendizadoDeCategoriaTest {
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
     private final RegraCategoriaRepositoryEmMemoria regras = new RegraCategoriaRepositoryEmMemoria();
     private final TransacaoRepositoryEmMemoria transacoes = new TransacaoRepositoryEmMemoria();
+    private final OrcamentoRepositoryEmMemoria orcamentos = new OrcamentoRepositoryEmMemoria();
+    private final ConsultarImpactoNoOrcamento consultarImpacto =
+            new ConsultarImpactoNoOrcamento(orcamentos, transacoes, categorias, new CalculadoraOrcamento());
     private final NotificadorFalso notificador = new NotificadorFalso();
     private final Clock clock = Clock.fixed(Instant.parse("2026-03-01T15:00:00Z"), ZoneOffset.UTC);
 
@@ -52,14 +56,15 @@ class AprendizadoDeCategoriaTest {
             new RegistrarTransacaoService(transacoes,
                     new CategorizadorEmCamadas(List.of(
                             new RegraDoUsuarioStrategy(regras), new DicionarioPadraoStrategy(categorias))),
-                    categorias, notificador, new PublicadorDeEventosFalso(), clock),
+                    categorias, consultarImpacto, notificador, new PublicadorDeEventosFalso(), clock),
             new ConsultarExtratoDoDiaService(transacoes),
             new ListarCategoriasService(categorias, regras),
-            new DefinirOrcamentoService(categorias, new OrcamentoRepositoryEmMemoria(), new AlertaEnviadoRepositoryEmMemoria()),
+            new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
             notificador, clock);
 
     private final EscolherCategoriaUseCase escolherCategoria =
-            new EscolherCategoriaService(usuarios, transacoes, categorias, regras, notificador, new PublicadorDeEventosFalso());
+            new EscolherCategoriaService(usuarios, transacoes, categorias, regras, consultarImpacto, notificador,
+                    new PublicadorDeEventosFalso());
 
     private final PedirTrocaDeCategoriaUseCase pedirTroca =
             new PedirTrocaDeCategoriaService(usuarios, transacoes, categorias, notificador);

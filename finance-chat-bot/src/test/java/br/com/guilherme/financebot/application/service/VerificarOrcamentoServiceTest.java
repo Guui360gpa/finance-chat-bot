@@ -35,8 +35,10 @@ class VerificarOrcamentoServiceTest {
     private final TransacaoRepositoryEmMemoria transacoes = new TransacaoRepositoryEmMemoria();
     private final NotificadorFalso notificador = new NotificadorFalso();
     private final AlertaEnviadoRepositoryEmMemoria alertas = new AlertaEnviadoRepositoryEmMemoria();
-    private final VerificarOrcamentoService servico = new VerificarOrcamentoService(
-            orcamentos, transacoes, categorias, alertas, new CalculadoraOrcamento(), notificador);
+    private final ConsultarImpactoNoOrcamento consultarImpacto =
+            new ConsultarImpactoNoOrcamento(orcamentos, transacoes, categorias, new CalculadoraOrcamento());
+    private final VerificarOrcamentoService servico =
+            new VerificarOrcamentoService(consultarImpacto, alertas, notificador);
 
     private final Categoria alimentacao = categorias.adicionar(1L, "Alimentação");
     private final Categoria lazer = categorias.adicionar(1L, "Lazer");
@@ -72,7 +74,7 @@ class VerificarOrcamentoServiceTest {
         gastar("80", MARCO);
 
         assertThat(notificador.enviados()).containsExactly(new NotificadorFalso.Envio(usuario,
-                "Atenção: você já gastou 85% do orçamento de Alimentação de março (R$ 680,00 de R$ 800,00)."));
+                "Atenção: o orçamento de Alimentação de março já chegou a 80%."));
     }
 
     private List<String> mensagens() {
@@ -84,7 +86,7 @@ class VerificarOrcamentoServiceTest {
         gastar("800", MARCO);
 
         assertThat(mensagens()).containsExactly(
-                "Você atingiu o orçamento de Alimentação de março: R$ 800,00 de R$ 800,00.");
+                "Atenção: o orçamento de Alimentação de março acabou.");
     }
 
     @Test
@@ -98,7 +100,7 @@ class VerificarOrcamentoServiceTest {
         gastar("10", MARCO);
         assertThat(mensagens()).hasSize(2);
         assertThat(mensagens().getLast()).isEqualTo(
-                "Você passou do orçamento de Alimentação de março: R$ 860,00 de R$ 800,00.");
+                "Atenção: o orçamento de Alimentação de março acabou.");
     }
 
     @Test
@@ -125,8 +127,8 @@ class VerificarOrcamentoServiceTest {
 
     @Test
     void seOTelegramFalharOProximoGastoTentaDeNovo() {
-        var semTelegram = new VerificarOrcamentoService(orcamentos, transacoes, categorias, alertas,
-                new CalculadoraOrcamento(), new NotificadorForaDoAr(new NotificacaoFalhouException("fora do ar")));
+        var semTelegram = new VerificarOrcamentoService(consultarImpacto, alertas,
+                new NotificadorForaDoAr(new NotificacaoFalhouException("fora do ar")));
         semTelegram.verificar(usuario, gravar(TipoTransacao.DESPESA, "640", alimentacao, MARCO));
 
         gastar("10", MARCO);
@@ -143,7 +145,7 @@ class VerificarOrcamentoServiceTest {
 
         gastar("50", "2026-03-31T15:00:00Z");
         assertThat(notificador.enviados()).singleElement().satisfies(e ->
-                assertThat(e.mensagem()).contains("93%").contains("de março (R$ 750,00"));
+                assertThat(e.mensagem()).contains("de março")); // 700 + 50, e não 100 + 50
     }
 
     @Test
@@ -157,7 +159,7 @@ class VerificarOrcamentoServiceTest {
 
     @Test
     void falhaDoTelegramNaoSobe() {
-        var semTelegram = new VerificarOrcamentoService(orcamentos, transacoes, categorias, alertas, new CalculadoraOrcamento(),
+        var semTelegram = new VerificarOrcamentoService(consultarImpacto, alertas,
                 new NotificadorForaDoAr(new NotificacaoFalhouException("fora do ar")));
 
         assertThatCode(() -> semTelegram.verificar(usuario, gravar(TipoTransacao.DESPESA, "900", alimentacao, MARCO)))

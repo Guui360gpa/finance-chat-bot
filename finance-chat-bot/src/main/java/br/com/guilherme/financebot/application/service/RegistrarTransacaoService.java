@@ -33,17 +33,19 @@ public class RegistrarTransacaoService implements RegistrarTransacaoUseCase {
     private final TransacaoRepository transacoes;
     private final CategorizadorStrategy categorizador;
     private final CategoriaRepository categorias;
+    private final ConsultarImpactoNoOrcamento consultarImpacto;
     private final NotificadorPort notificador;
     private final PublicadorDeEventos eventos;
     private final Clock clock;
 
 
     public RegistrarTransacaoService(TransacaoRepository transacoes, CategorizadorStrategy categorizador,
-                                     CategoriaRepository categorias, NotificadorPort notificador,
-                                     PublicadorDeEventos eventos, Clock clock) {
+                                     CategoriaRepository categorias, ConsultarImpactoNoOrcamento consultarImpacto,
+                                     NotificadorPort notificador, PublicadorDeEventos eventos, Clock clock) {
         this.transacoes = Objects.requireNonNull(transacoes,"transacoes não pode ser nulo");
         this.categorizador = Objects.requireNonNull(categorizador, "categorizador não pode ser nulo");
         this.categorias = Objects.requireNonNull(categorias, "categorias não pode ser nulo");
+        this.consultarImpacto = Objects.requireNonNull(consultarImpacto, "consultarImpacto não pode ser nulo");
         this.notificador = Objects.requireNonNull(notificador, "notificador não pode ser nulo");
         this.eventos = Objects.requireNonNull(eventos, "eventos não pode ser nulo");
         this.clock = Objects.requireNonNull(clock, "clock não pode ser nulo");
@@ -72,7 +74,7 @@ public class RegistrarTransacaoService implements RegistrarTransacaoUseCase {
 
         Transacao salva = transacoes.salvar(nova);
         eventos.publicar(new TransacaoRegistradaEvent(comando.usuario(), salva));
-        confirmar(comando.usuario(), salva, categoria, montarConfirmacao(salva, categoria, comando.data()));
+        confirmar(comando.usuario(), salva, categoria, montarConfirmacao(comando.usuario(), salva, categoria, comando.data()));
         return salva;
     }
 
@@ -98,11 +100,14 @@ public class RegistrarTransacaoService implements RegistrarTransacaoUseCase {
         return data.atTime(LocalTime.NOON).atZone(fuso).toInstant();
     }
 
-    private static String montarConfirmacao(Transacao transacao, Optional<Categoria> categoria, LocalDate data) {
+    private String montarConfirmacao(Usuario usuario, Transacao transacao, Optional<Categoria> categoria,
+                                     LocalDate data) {
         String rotulo = transacao.ehDespesa() ? "Despesa" : "Receita";
         String descricao = transacao.getDescricao() == null ? "" : " (" + transacao.getDescricao() + ")";
         return rotulo + " registrada: " + transacao.getValor().formatar() + descricao
                 + " em " + data.format(DATA_BR) + "."
-                + categoria.map(c -> " Categoria: " + c.getNome() + ".").orElse("");
+                + categoria.map(c -> " Categoria: " + c.getNome() + ".").orElse("")
+                + consultarImpacto.consultar(usuario, transacao)
+                        .map(impacto -> "\n\n" + Respostas.impactoNoOrcamento(impacto)).orElse("");
     }
 }

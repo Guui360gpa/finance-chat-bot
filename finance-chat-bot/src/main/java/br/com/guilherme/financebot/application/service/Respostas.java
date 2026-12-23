@@ -10,7 +10,6 @@ import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.NivelAlerta;
 
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.List;
@@ -103,17 +102,25 @@ public final class Respostas {
                 .orElse(inicio + ": " + limite);
     }
 
-    /** Cita o mês porque nem sempre é o atual: um gasto de "ontem" pode ser do mês passado. */
-    static String alertaOrcamento(Categoria categoria, YearMonth mes, ConsumoOrcamento consumo, NivelAlerta nivel) {
-        String orcamento = "o orçamento de " + categoria.getNome() + " de "
-                + mes.getMonth().getDisplayName(TextStyle.FULL, PT_BR);
-        String valores = consumo.gasto().formatar() + " de " + consumo.limite().formatar();
-        return switch (nivel) {
-            case ATENCAO -> "Atenção: você já gastou " + consumo.percentual() + "% d" + orcamento + " (" + valores + ").";
-            case LIMITE -> consumo.gasto().ehMaiorQue(consumo.limite())
-                    ? "Você passou d" + orcamento + ": " + valores + "."
-                    : "Você atingiu " + orcamento + ": " + valores + ".";
+    /** Entra na resposta de cada gasto: quanto do orçamento já foi. */
+    static String impactoNoOrcamento(ImpactoNoOrcamento impacto) {
+        ConsumoOrcamento consumo = impacto.consumo();
+        return "Você já gastou " + consumo.percentual() + "% do " + nomeDoOrcamento(impacto)
+                + " (" + consumo.gasto().formatar() + " de " + consumo.limite().formatar() + ").";
+    }
+
+    /** Sem valores: o alerta chega logo depois da resposta do gasto, que já mostra quanto foi. */
+    static String alertaOrcamento(ImpactoNoOrcamento impacto, NivelAlerta nivel) {
+        return "Atenção: o " + nomeDoOrcamento(impacto) + switch (nivel) {
+            case ATENCAO -> " já chegou a " + nivel.percentual() + "%.";
+            case LIMITE -> " acabou.";
         };
+    }
+
+    /** Cita o mês porque nem sempre é o atual: um gasto de "ontem" pode ser do mês passado. */
+    private static String nomeDoOrcamento(ImpactoNoOrcamento impacto) {
+        return "orçamento de " + impacto.categoria().getNome() + " de "
+                + impacto.mes().getMonth().getDisplayName(TextStyle.FULL, PT_BR);
     }
 
     /** Resposta do /categorias: uma por linha, com as palavras que o usuário ensinou. */

@@ -5,6 +5,7 @@ import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoComando
 import br.com.guilherme.financebot.application.port.out.TransacaoRepository;
 import br.com.guilherme.financebot.domain.event.TransacaoRegistradaEvent;
 import br.com.guilherme.financebot.domain.model.Transacao;
+import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
@@ -12,6 +13,7 @@ import br.com.guilherme.financebot.domain.valueobject.Usuario;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
+import br.com.guilherme.financebot.testsupport.OrcamentoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.PublicadorDeEventosFalso;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +38,9 @@ class RegistrarTransacaoServiceTest {
             Usuario.reconstituir(1L, 999L, "Guilherme", SAO_PAULO, Instant.parse("2026-01-01T00:00:00Z"));
     private final TransacaoRepositoryEmMemoria repositorio = new TransacaoRepositoryEmMemoria();
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
+    private final OrcamentoRepositoryEmMemoria orcamentos = new OrcamentoRepositoryEmMemoria();
+    private final ConsultarImpactoNoOrcamento consultarImpacto =
+            new ConsultarImpactoNoOrcamento(orcamentos, repositorio, categorias, new CalculadoraOrcamento());
     private final NotificadorFalso notificador = new NotificadorFalso();
     private final PublicadorDeEventosFalso eventos = new PublicadorDeEventosFalso();
 
@@ -44,7 +49,7 @@ class RegistrarTransacaoServiceTest {
     }
 
     private RegistrarTransacaoService servico(String instante, CategorizadorStrategy categorizador) {
-        return new RegistrarTransacaoService(repositorio, categorizador, categorias, notificador, eventos,
+        return new RegistrarTransacaoService(repositorio, categorizador, categorias, consultarImpacto, notificador, eventos,
                 Clock.fixed(Instant.parse(instante), ZoneOffset.UTC));
     }
 
@@ -245,7 +250,7 @@ class RegistrarTransacaoServiceTest {
         @Test
         void falhaAoNotificarNaoPerdeATransacao() {
             var telegramFora = new NotificadorForaDoAr(new IllegalStateException("telegram fora"));
-            var servico = new RegistrarTransacaoService(repositorio, SEM_CATEGORIA, categorias, telegramFora, eventos,
+            var servico = new RegistrarTransacaoService(repositorio, SEM_CATEGORIA, categorias, consultarImpacto, telegramFora, eventos,
                     Clock.fixed(Instant.parse(MEIO_DIA_EM_SP), ZoneOffset.UTC));
 
             assertThatThrownBy(() -> servico.registrar(gasto(LocalDate.of(2026, 3, 1))))
@@ -272,7 +277,7 @@ class RegistrarTransacaoServiceTest {
                     throw new IllegalStateException("banco fora");
                 }
             };
-            var servico = new RegistrarTransacaoService(bancoFora, SEM_CATEGORIA, categorias, notificador, eventos,
+            var servico = new RegistrarTransacaoService(bancoFora, SEM_CATEGORIA, categorias, consultarImpacto, notificador, eventos,
                     Clock.fixed(Instant.parse(MEIO_DIA_EM_SP), ZoneOffset.UTC));
 
             assertThatThrownBy(() -> servico.registrar(gasto(LocalDate.of(2026, 3, 1))))

@@ -36,16 +36,19 @@ public class EscolherCategoriaService implements EscolherCategoriaUseCase {
     private final TransacaoRepository transacoes;
     private final CategoriaRepository categorias;
     private final RegraCategoriaRepository regras;
+    private final ConsultarImpactoNoOrcamento consultarImpacto;
     private final NotificadorPort notificador;
     private final PublicadorDeEventos eventos;
 
     public EscolherCategoriaService(UsuarioRepository usuarios, TransacaoRepository transacoes,
                                     CategoriaRepository categorias, RegraCategoriaRepository regras,
+                                    ConsultarImpactoNoOrcamento consultarImpacto,
                                     NotificadorPort notificador, PublicadorDeEventos eventos) {
         this.usuarios = Objects.requireNonNull(usuarios, "usuarios não pode ser nulo");
         this.transacoes = Objects.requireNonNull(transacoes, "transacoes não pode ser nulo");
         this.categorias = Objects.requireNonNull(categorias, "categorias não pode ser nulo");
         this.regras = Objects.requireNonNull(regras, "regras não pode ser nulo");
+        this.consultarImpacto = Objects.requireNonNull(consultarImpacto, "consultarImpacto não pode ser nulo");
         this.notificador = Objects.requireNonNull(notificador, "notificador não pode ser nulo");
         this.eventos = Objects.requireNonNull(eventos, "eventos não pode ser nulo");
     }
@@ -80,7 +83,9 @@ public class EscolherCategoriaService implements EscolherCategoriaUseCase {
         Optional<String> palavraChave = PalavraChave.extrair(transacao.get().getDescricao(),
                 regras.listarPorUsuario(usuario.getId()).stream().map(RegraCategoria::palavraChave).toList());
         palavraChave.ifPresent(palavra -> regras.salvar(new RegraCategoria(palavra, categoria.get())));
-        return Respostas.categoriaEscolhida(categoria.get(), palavraChave);
+        return Respostas.categoriaEscolhida(categoria.get(), palavraChave)
+                + consultarImpacto.consultar(usuario, salva)
+                        .map(impacto -> "\n\n" + Respostas.impactoNoOrcamento(impacto)).orElse("");
     }
 
     private void notificar(Usuario usuario, String mensagem) {

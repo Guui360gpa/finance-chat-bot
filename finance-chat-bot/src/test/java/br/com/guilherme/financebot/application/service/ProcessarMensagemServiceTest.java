@@ -8,6 +8,7 @@ import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
 import br.com.guilherme.financebot.application.port.out.NotificacaoFalhouException;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.domain.model.Transacao;
+import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.testsupport.AlertaEnviadoRepositoryEmMemoria;
@@ -49,7 +50,8 @@ class ProcessarMensagemServiceTest {
         return new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, categorias, clock),
                 new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser())),
-                new RegistrarTransacaoService(transacoes, new DicionarioPadraoStrategy(categorias), categorias, canal,
+                new RegistrarTransacaoService(transacoes, new DicionarioPadraoStrategy(categorias), categorias,
+                        new ConsultarImpactoNoOrcamento(orcamentos, transacoes, categorias, new CalculadoraOrcamento()), canal,
                         new PublicadorDeEventosFalso(), clock),
                 new ConsultarExtratoDoDiaService(transacoes),
                 new ListarCategoriasService(categorias, regras),
@@ -208,6 +210,21 @@ class ProcessarMensagemServiceTest {
 
         assertThat(orcamentos.todos()).hasSize(1);
         assertThat(transacoes.todas()).isEmpty();
+    }
+
+    @Test
+    void aConfirmacaoMostraOImpactoNoOrcamento() {
+        var servico = servico(MEIO_DIA_EM_SP);
+        servico.processar(mensagem("/orcamento alimentação 800"));
+        servico.processar(mensagem("gastei 595 no mercado"));
+
+        servico.processar(mensagem("gastei 45 no mercado"));
+        assertThat(ultimaResposta()).isEqualTo(
+                "Despesa registrada: R$ 45,00 (mercado) em 01/03/2026. Categoria: Alimentação."
+                        + "\n\nVocê já gastou 80% do orçamento de Alimentação de março (R$ 640,00 de R$ 800,00).");
+
+        servico.processar(mensagem("uber 23,50")); // Transporte não tem orçamento
+        assertThat(ultimaResposta()).endsWith("Categoria: Transporte.");
     }
 
     @Test

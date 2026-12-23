@@ -5,14 +5,17 @@ import br.com.guilherme.financebot.application.port.out.NotificacaoFalhouExcepti
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.domain.event.TransacaoCategorizadaEvent;
 import br.com.guilherme.financebot.domain.model.Transacao;
+import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
+import br.com.guilherme.financebot.domain.valueobject.Orcamento;
 import br.com.guilherme.financebot.domain.valueobject.RegraCategoria;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
+import br.com.guilherme.financebot.testsupport.OrcamentoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.PublicadorDeEventosFalso;
 import br.com.guilherme.financebot.testsupport.RegraCategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
@@ -32,6 +35,9 @@ class EscolherCategoriaServiceTest {
     private final TransacaoRepositoryEmMemoria transacoes = new TransacaoRepositoryEmMemoria();
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
     private final RegraCategoriaRepositoryEmMemoria regras = new RegraCategoriaRepositoryEmMemoria();
+    private final OrcamentoRepositoryEmMemoria orcamentos = new OrcamentoRepositoryEmMemoria();
+    private final ConsultarImpactoNoOrcamento consultarImpacto =
+            new ConsultarImpactoNoOrcamento(orcamentos, transacoes, categorias, new CalculadoraOrcamento());
     private final NotificadorFalso notificador = new NotificadorFalso();
     private final PublicadorDeEventosFalso eventos = new PublicadorDeEventosFalso();
 
@@ -52,7 +58,7 @@ class EscolherCategoriaServiceTest {
     }
 
     private void tocar(NotificadorPort canal, long telegramId, Transacao transacao, Categoria categoria) {
-        new EscolherCategoriaService(usuarios, transacoes, categorias, regras, canal, eventos)
+        new EscolherCategoriaService(usuarios, transacoes, categorias, regras, consultarImpacto, canal, eventos)
                 .escolher(new EscolhaDeCategoria(100, telegramId, transacao.getId(), categoria.getId()));
     }
 
@@ -82,6 +88,20 @@ class EscolherCategoriaServiceTest {
 
         assertThat(categoriaGravada(padaria)).isEqualTo(alimentacao.getId());
         assertThat(regras.listarPorUsuario(dono.getId())).containsExactly(new RegraCategoria("padaria", alimentacao));
+    }
+
+    @Test
+    void aRespostaMostraOImpactoNoOrcamentoDaCategoriaNova() {
+        orcamentos.salvar(Orcamento.novo(dono.getId(), lazer.getId(), Dinheiro.de("100")));
+        Transacao cinema = gasto("cinema");
+
+        tocar(dono, cinema, lazer);
+        assertThat(notificador.enviados().getLast().mensagem()).isEqualTo(
+                "Anotado! Da próxima vez, \"cinema\" já vai direto para Lazer."
+                        + "\n\nVocê já gastou 32% do orçamento de Lazer de março (R$ 32,00 de R$ 100,00).");
+
+        tocar(dono, cinema, alimentacao); // não tem orçamento
+        assertThat(notificador.enviados().getLast().mensagem()).endsWith("direto para Alimentação.");
     }
 
     @Test
