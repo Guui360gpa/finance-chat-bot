@@ -1,7 +1,7 @@
 package br.com.guilherme.financebot.adapter.out.evento;
 
 import br.com.guilherme.financebot.application.port.out.PublicadorDeEventos;
-import br.com.guilherme.financebot.domain.event.TransacaoRegistradaEvent;
+import br.com.guilherme.financebot.domain.event.EventoDeTransacao;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
@@ -23,7 +23,7 @@ public class SpringPublicadorDeEventos implements PublicadorDeEventos {
     }
 
     @Override
-    public void publicar(TransacaoRegistradaEvent evento) {
+    public void publicar(EventoDeTransacao evento) {
         spring.publishEvent(evento);
     }
 }

@@ -58,7 +58,7 @@ class AprendizadoDeCategoriaTest {
             notificador, clock);
 
     private final EscolherCategoriaUseCase escolherCategoria =
-            new EscolherCategoriaService(usuarios, transacoes, categorias, regras, notificador);
+            new EscolherCategoriaService(usuarios, transacoes, categorias, regras, notificador, new PublicadorDeEventosFalso());
 
     private final PedirTrocaDeCategoriaUseCase pedirTroca =
             new PedirTrocaDeCategoriaService(usuarios, transacoes, categorias, notificador);

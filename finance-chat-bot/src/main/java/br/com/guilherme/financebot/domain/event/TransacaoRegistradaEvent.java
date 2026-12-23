@@ -14,7 +14,7 @@ import java.util.Objects;
  * @param usuario   o dono, para quem ouve poder avisá-lo
  * @param transacao como foi gravada, já com id. A categoria pode ser nula ("Sem categoria").
  */
-public record TransacaoRegistradaEvent(Usuario usuario, Transacao transacao) {
+public record TransacaoRegistradaEvent(Usuario usuario, Transacao transacao) implements EventoDeTransacao {
 
     public TransacaoRegistradaEvent {
         Objects.requireNonNull(usuario, "usuario não pode ser nulo");

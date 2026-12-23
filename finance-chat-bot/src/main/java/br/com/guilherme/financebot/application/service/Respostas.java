@@ -5,11 +5,16 @@ import br.com.guilherme.financebot.application.port.in.ResultadoOrcamento;
 import br.com.guilherme.financebot.domain.model.Extrato;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
+import br.com.guilherme.financebot.domain.valueobject.ConsumoOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
+import br.com.guilherme.financebot.domain.valueobject.NivelAlerta;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -17,6 +22,8 @@ public final class Respostas {
 
 
     private static final DateTimeFormatter DATA_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private static final Locale PT_BR = Locale.of("pt", "BR");
 
     static final String AJUDA = """
             Eu registro suas despesas e receitas. Escreva do jeito que você falaria:
@@ -94,6 +101,19 @@ public final class Respostas {
                 .filter(anterior -> !anterior.equals(definido.limite()))
                 .map(anterior -> inicio + " alterado de " + anterior.formatar() + " para " + limite)
                 .orElse(inicio + ": " + limite);
+    }
+
+    /** Cita o mês porque nem sempre é o atual: um gasto de "ontem" pode ser do mês passado. */
+    static String alertaOrcamento(Categoria categoria, YearMonth mes, ConsumoOrcamento consumo, NivelAlerta nivel) {
+        String orcamento = "o orçamento de " + categoria.getNome() + " de "
+                + mes.getMonth().getDisplayName(TextStyle.FULL, PT_BR);
+        String valores = consumo.gasto().formatar() + " de " + consumo.limite().formatar();
+        return switch (nivel) {
+            case ATENCAO -> "Atenção: você já gastou " + consumo.percentual() + "% d" + orcamento + " (" + valores + ").";
+            case LIMITE -> consumo.gasto().ehMaiorQue(consumo.limite())
+                    ? "Você passou d" + orcamento + ": " + valores + "."
+                    : "Você atingiu " + orcamento + ": " + valores + ".";
+        };
     }
 
     /** Resposta do /categorias: uma por linha, com as palavras que o usuário ensinou. */

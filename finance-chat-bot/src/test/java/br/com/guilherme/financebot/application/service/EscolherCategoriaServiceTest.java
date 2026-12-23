@@ -3,6 +3,7 @@ package br.com.guilherme.financebot.application.service;
 import br.com.guilherme.financebot.application.port.in.EscolhaDeCategoria;
 import br.com.guilherme.financebot.application.port.out.NotificacaoFalhouException;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
+import br.com.guilherme.financebot.domain.event.TransacaoCategorizadaEvent;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
@@ -12,6 +13,7 @@ import br.com.guilherme.financebot.domain.valueobject.Usuario;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
+import br.com.guilherme.financebot.testsupport.PublicadorDeEventosFalso;
 import br.com.guilherme.financebot.testsupport.RegraCategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.UsuarioRepositoryEmMemoria;
@@ -31,6 +33,7 @@ class EscolherCategoriaServiceTest {
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
     private final RegraCategoriaRepositoryEmMemoria regras = new RegraCategoriaRepositoryEmMemoria();
     private final NotificadorFalso notificador = new NotificadorFalso();
+    private final PublicadorDeEventosFalso eventos = new PublicadorDeEventosFalso();
 
     // O fake de usuários ignora o id recebido e atribui 1, 2...
     private final Usuario dono = usuarios.salvar(Usuario.reconstituir(1L, 999L, "Guilherme", ZoneId.of("America/Sao_Paulo"), AGORA));
@@ -49,7 +52,7 @@ class EscolherCategoriaServiceTest {
     }
 
     private void tocar(NotificadorPort canal, long telegramId, Transacao transacao, Categoria categoria) {
-        new EscolherCategoriaService(usuarios, transacoes, categorias, regras, canal)
+        new EscolherCategoriaService(usuarios, transacoes, categorias, regras, canal, eventos)
                 .escolher(new EscolhaDeCategoria(100, telegramId, transacao.getId(), categoria.getId()));
     }
 
@@ -79,6 +82,27 @@ class EscolherCategoriaServiceTest {
 
         assertThat(categoriaGravada(padaria)).isEqualTo(alimentacao.getId());
         assertThat(regras.listarPorUsuario(dono.getId())).containsExactly(new RegraCategoria("padaria", alimentacao));
+    }
+
+    @Test
+    void anunciaSoQuandoACategoriaMudaDeVerdade() {
+        Transacao padaria = gasto("padaria");
+
+        tocar(dono, padaria, lazer);
+        tocar(dono, padaria, lazer);
+        tocar(dono, padaria, alimentacao);
+
+        assertThat(eventos.publicados())
+                .allSatisfy(e -> assertThat(e).isInstanceOf(TransacaoCategorizadaEvent.class))
+                .extracting(e -> e.transacao().getCategoriaId())
+                .containsExactly(lazer.getId(), alimentacao.getId());
+    }
+
+    @Test
+    void escolhaRecusadaNaoEhAnunciada() {
+        tocar(outro, gasto("padaria"), doOutro);
+
+        assertThat(eventos.publicados()).isEmpty();
     }
 
     @Test

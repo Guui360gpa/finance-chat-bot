@@ -1,6 +1,6 @@
 package br.com.guilherme.financebot.application.port.out;
 
-import br.com.guilherme.financebot.domain.event.TransacaoRegistradaEvent;
+import br.com.guilherme.financebot.domain.event.EventoDeTransacao;
 
 /**
  * Porta de saída: anuncia o que aconteceu para quem quiser reagir. A aplicação não sabe quem ouve
@@ -8,5 +8,5 @@ import br.com.guilherme.financebot.domain.event.TransacaoRegistradaEvent;
  */
 public interface PublicadorDeEventos {
 
-    void publicar(TransacaoRegistradaEvent evento);
+    void publicar(EventoDeTransacao evento);
 }

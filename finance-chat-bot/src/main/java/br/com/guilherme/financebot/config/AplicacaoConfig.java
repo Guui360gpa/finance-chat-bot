@@ -14,6 +14,7 @@ import br.com.guilherme.financebot.application.port.in.ListarCategoriasUseCase;
 import br.com.guilherme.financebot.application.port.in.PedirTrocaDeCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoUseCase;
+import br.com.guilherme.financebot.application.port.in.VerificarOrcamentoUseCase;
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.application.port.out.OrcamentoRepository;
@@ -23,6 +24,7 @@ import br.com.guilherme.financebot.application.port.out.TransacaoRepository;
 import br.com.guilherme.financebot.application.port.out.UpdateProcessadoRepository;
 import br.com.guilherme.financebot.application.port.out.UsuarioRepository;
 import br.com.guilherme.financebot.application.service.*;
+import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -77,6 +79,13 @@ public class AplicacaoConfig {
         return new DefinirOrcamentoService(categorias, orcamentos);
     }
 
+    /** Chamado pelo VerificarOrcamentoListener, que já abre a própria transação. */
+    @Bean
+    VerificarOrcamentoUseCase verificarOrcamentoUseCase(OrcamentoRepository orcamentos, TransacaoRepository transacoes,
+                                                        CategoriaRepository categorias, NotificadorPort notificador) {
+        return new VerificarOrcamentoService(orcamentos, transacoes, categorias, new CalculadoraOrcamento(), notificador);
+    }
+
     @Bean
     ProcessarMensagemUseCase processarMensagemUseCase(UsuarioRepository usuarios,
                                                       CategoriaRepository categorias,
@@ -101,8 +110,9 @@ public class AplicacaoConfig {
                                                       CategoriaRepository categorias,
                                                       RegraCategoriaRepository regras,
                                                       NotificadorPort notificador,
+                                                      PublicadorDeEventos eventos,
                                                       UpdateProcessadoRepository updates) {
-        var servico = new EscolherCategoriaService(usuarios, transacoes, categorias, regras, notificador);
+        var servico = new EscolherCategoriaService(usuarios, transacoes, categorias, regras, notificador, eventos);
         return new EscolherCategoriaTransacional(new EscolherCategoriaIdempotente(updates, servico));
     }
 
