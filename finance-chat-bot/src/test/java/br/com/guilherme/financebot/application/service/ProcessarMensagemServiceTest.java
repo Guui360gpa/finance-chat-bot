@@ -9,6 +9,7 @@ import br.com.guilherme.financebot.application.port.out.NotificacaoFalhouExcepti
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
+import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.testsupport.AlertaEnviadoRepositoryEmMemoria;
@@ -57,6 +58,7 @@ class ProcessarMensagemServiceTest {
                         new PublicadorDeEventosFalso(), clock),
                 new ConsultarExtratoDoDiaService(transacoes),
                 new ListarCategoriasService(categorias, regras),
+                new CriarCategoriaService(categorias),
                 new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
                 new DesfazerUltimaTransacaoService(transacoes, consultarImpacto,
                         new AlertaEnviadoRepositoryEmMemoria(), canal, clock),
@@ -197,6 +199,38 @@ class ProcessarMensagemServiceTest {
         servico.processar(mensagem("/categorias"));
 
         assertThat(ultimaResposta()).contains("\n- Alimentação: padaria\n");
+    }
+
+    @Test
+    void comandoCategoriasNovaCriaEElaJaApareceNaListaENosBotoes() {
+        var servico = servico(MEIO_DIA_EM_SP);
+
+        servico.processar(mensagem("/categorias nova Pets"));
+        assertThat(ultimaResposta()).startsWith("Categoria Pets criada.");
+
+        servico.processar(mensagem("/categorias"));
+        assertThat(ultimaResposta()).endsWith("\n- Pets");
+        servico.processar(mensagem("gastei 50 em ração"));
+        assertThat(notificador.perguntas().getLast().opcoes()).extracting(Categoria::getNome).contains("Pets");
+        servico.processar(mensagem("/orcamento pets 200"));
+        assertThat(ultimaResposta()).isEqualTo("Orçamento de Pets: R$ 200,00 por mês.");
+    }
+
+    @Test
+    void comandoCategoriasComErroExplicaENaoCriaNada() {
+        var servico = servico(MEIO_DIA_EM_SP);
+
+        servico.processar(mensagem("/categorias nova"));
+        assertThat(ultimaResposta()).isEqualTo(Respostas.COMO_USAR_CATEGORIAS);
+        servico.processar(mensagem("/categorias Pets"));
+        assertThat(ultimaResposta()).isEqualTo(Respostas.COMO_USAR_CATEGORIAS);
+        servico.processar(mensagem("/categorias nova alimentacao"));
+        assertThat(ultimaResposta()).isEqualTo("Você já tem a categoria Alimentação.");
+        servico.processar(mensagem("/categorias nova " + "x".repeat(51)));
+        assertThat(ultimaResposta()).isEqualTo("Esse nome é longo demais. O máximo são 50 caracteres.");
+
+        Long usuarioId = usuarios.buscarPorTelegramId(999L).orElseThrow().getId();
+        assertThat(categorias.listarPorUsuario(usuarioId)).hasSize(7);
     }
 
     @Test

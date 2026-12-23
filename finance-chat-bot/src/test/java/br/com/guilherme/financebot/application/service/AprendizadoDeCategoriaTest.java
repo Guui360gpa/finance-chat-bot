@@ -59,6 +59,7 @@ class AprendizadoDeCategoriaTest {
                     categorias, consultarImpacto, notificador, new PublicadorDeEventosFalso(), clock),
             new ConsultarExtratoDoDiaService(transacoes),
             new ListarCategoriasService(categorias, regras),
+            new CriarCategoriaService(categorias),
             new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
             new DesfazerUltimaTransacaoService(transacoes, consultarImpacto,
                     new AlertaEnviadoRepositoryEmMemoria(), notificador, clock),

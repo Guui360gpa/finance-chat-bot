@@ -1,6 +1,7 @@
 package br.com.guilherme.financebot.application.service;
 
 import br.com.guilherme.financebot.application.port.in.CategoriaComPalavras;
+import br.com.guilherme.financebot.application.port.in.ResultadoNovaCategoria;
 import br.com.guilherme.financebot.application.port.in.ResultadoOrcamento;
 import br.com.guilherme.financebot.domain.model.Extrato;
 import br.com.guilherme.financebot.domain.model.Transacao;
@@ -35,6 +36,7 @@ public final class Respostas {
             Comandos:
             /hoje mostra o que você registrou hoje
             /categorias mostra as categorias e o que eu já aprendi
+            /categorias nova Pets cria uma categoria sua
             /orcamento alimentação 800 define quanto você quer gastar por mês numa categoria
             /desfazer desfaz a última transação que você registrou""";
 
@@ -48,6 +50,10 @@ public final class Respostas {
     static final String COMO_USAR_ORCAMENTO =
             "Para definir um orçamento, envie a categoria e o limite do mês. "
                     + "Exemplo: /orcamento alimentação 800";
+
+    static final String COMO_USAR_CATEGORIAS =
+            "Para ver as suas categorias, envie /categorias. "
+                    + "Para criar uma, envie o nome dela. Exemplo: /categorias nova Pets";
 
     static final String NADA_PARA_DESFAZER = "Você não tem nenhuma transação para desfazer.";
 
@@ -149,6 +155,19 @@ public final class Respostas {
             }
         }
         return texto.toString();
+    }
+
+    /** Resposta do /categorias nova. */
+    static String novaCategoria(ResultadoNovaCategoria resultado) {
+        return switch (resultado) {
+            case ResultadoNovaCategoria.Criada criada -> "Categoria " + criada.categoria().getNome() + " criada. "
+                    + "Ela já aparece nos botões quando eu perguntar a categoria de um gasto.";
+            case ResultadoNovaCategoria.JaExiste repetida ->
+                    "Você já tem a categoria " + repetida.existente().getNome() + ".";
+            case ResultadoNovaCategoria.NomeVazio vazio -> COMO_USAR_CATEGORIAS;
+            case ResultadoNovaCategoria.NomeLongoDemais longo ->
+                    "Esse nome é longo demais. O máximo são " + longo.maximo() + " caracteres.";
+        };
     }
 
     private static String resumir(List<String> palavras) {

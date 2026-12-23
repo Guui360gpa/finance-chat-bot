@@ -8,6 +8,7 @@ import br.com.guilherme.financebot.application.parser.ComandoParser;
 import br.com.guilherme.financebot.application.parser.GastoRegexParser;
 import br.com.guilherme.financebot.application.parser.InterpretadorMensagem;
 import br.com.guilherme.financebot.application.port.in.ConsultarExtratoDoDiaUseCase;
+import br.com.guilherme.financebot.application.port.in.CriarCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.DefinirOrcamentoUseCase;
 import br.com.guilherme.financebot.application.port.in.DesfazerUltimaTransacaoUseCase;
 import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
@@ -79,6 +80,11 @@ public class AplicacaoConfig {
     }
 
     @Bean
+    CriarCategoriaUseCase criarCategoriaUseCase(CategoriaRepository categorias) {
+        return new CriarCategoriaService(categorias);
+    }
+
+    @Bean
     DefinirOrcamentoUseCase definirOrcamentoUseCase(CategoriaRepository categorias, OrcamentoRepository orcamentos,
                                                     AlertaEnviadoRepository alertas) {
         return new DefinirOrcamentoService(categorias, orcamentos, alertas);
@@ -112,6 +118,7 @@ public class AplicacaoConfig {
                                                       RegistrarTransacaoUseCase registrarTransacao,
                                                       ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
                                                       ListarCategoriasUseCase listarCategorias,
+                                                      CriarCategoriaUseCase criarCategoria,
                                                       DefinirOrcamentoUseCase definirOrcamento,
                                                       DesfazerUltimaTransacaoUseCase desfazerUltima,
                                                       NotificadorPort notificador,
@@ -120,7 +127,8 @@ public class AplicacaoConfig {
         var interpretador = new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser()));
         var servico = new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, categorias, clock), interpretador, registrarTransacao,
-                consultarExtratoDoDia, listarCategorias, definirOrcamento, desfazerUltima, notificador, clock);
+                consultarExtratoDoDia, listarCategorias, criarCategoria, definirOrcamento, desfazerUltima,
+                notificador, clock);
         return new ProcessarMensagemTransacional(new ProcessarMensagemIdempotente(updates, servico));
     }
 

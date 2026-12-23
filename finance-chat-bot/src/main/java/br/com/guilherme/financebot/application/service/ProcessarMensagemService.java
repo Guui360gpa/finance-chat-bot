@@ -30,6 +30,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
     private final RegistrarTransacaoUseCase registrarTransacao;
     private final ConsultarExtratoDoDiaUseCase consultarExtratoDoDia;
     private final ListarCategoriasUseCase listarCategorias;
+    private final CriarCategoriaUseCase criarCategoria;
     private final DefinirOrcamentoUseCase definirOrcamento;
     private final DesfazerUltimaTransacaoUseCase desfazerUltima;
     private final NotificadorPort notificador;
@@ -40,6 +41,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
                                     RegistrarTransacaoUseCase registrarTransacao,
                                     ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
                                     ListarCategoriasUseCase listarCategorias,
+                                    CriarCategoriaUseCase criarCategoria,
                                     DefinirOrcamentoUseCase definirOrcamento,
                                     DesfazerUltimaTransacaoUseCase desfazerUltima,
                                     NotificadorPort notificador,
@@ -49,6 +51,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
         this.registrarTransacao = Objects.requireNonNull(registrarTransacao);
         this.consultarExtratoDoDia = Objects.requireNonNull(consultarExtratoDoDia);
         this.listarCategorias = Objects.requireNonNull(listarCategorias);
+        this.criarCategoria = Objects.requireNonNull(criarCategoria);
         this.definirOrcamento = Objects.requireNonNull(definirOrcamento);
         this.desfazerUltima = Objects.requireNonNull(desfazerUltima);
         this.notificador = Objects.requireNonNull(notificador);
@@ -90,12 +93,22 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
             case AJUDA -> notificador.notificar(usuario, Respostas.AJUDA);
             case HOJE -> notificador.notificar(usuario,
                     Respostas.extratoDoDia(hoje, consultarExtratoDoDia.consultar(usuario, hoje)));
-            case CATEGORIAS -> notificador.notificar(usuario, Respostas.categorias(listarCategorias.listar(usuario)));
+            case CATEGORIAS -> notificador.notificar(usuario, tratarCategorias(usuario, interpretado.argumentos()));
             case ORCAMENTO -> notificador.notificar(usuario, tratarOrcamento(usuario, interpretado.argumentos()));
             case DESFAZER -> desfazerUltima.desfazer(usuario);
             // Os demais comandos chegam nas próximas etapas.
             default -> notificador.notificar(usuario, Respostas.COMANDO_INDISPONIVEL);
         }
+    }
+
+    /** Devolve a resposta para o usuário. */
+    private String tratarCategorias(Usuario usuario, String argumentos) {
+        if (argumentos.isEmpty()) {
+            return Respostas.categorias(listarCategorias.listar(usuario));
+        }
+        return ArgumentosCategorias.nomeDaNova(argumentos)
+                .map(nome -> Respostas.novaCategoria(criarCategoria.criar(usuario, nome)))
+                .orElse(Respostas.COMO_USAR_CATEGORIAS);
     }
 
     /** Devolve a resposta para o usuário. */

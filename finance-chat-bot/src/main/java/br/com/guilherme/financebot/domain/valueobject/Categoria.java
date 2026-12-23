@@ -7,7 +7,8 @@ import java.util.Objects;
 @Getter
 public final class Categoria {
 
-   private static final int NOME_MAX = 50;
+    /** Tamanho da coluna categoria.nome. */
+    public static final int NOME_MAX = 50;
 
     private final Long id;
     private final Long usuarioId;
