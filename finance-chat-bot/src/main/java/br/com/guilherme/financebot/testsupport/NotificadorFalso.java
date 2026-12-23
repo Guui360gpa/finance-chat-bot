@@ -35,6 +35,13 @@ public class NotificadorFalso implements NotificadorPort {
         trocasOferecidas.add(transacaoId);
     }
 
+    /** Para quem reaproveita o mesmo fake em vários testes. */
+    public void limpar() {
+        perguntas.clear();
+        enviados.clear();
+        trocasOferecidas.clear();
+    }
+
     /** Os ids das transações que receberam o botão "Trocar categoria". */
     public List<Long> trocasOferecidas() {
         return List.copyOf(trocasOferecidas);
