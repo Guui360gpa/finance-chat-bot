@@ -16,6 +16,7 @@ import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.OrcamentoRepositoryEmMemoria;
+import br.com.guilherme.financebot.testsupport.PublicadorDeEventosFalso;
 import br.com.guilherme.financebot.testsupport.RegraCategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.UsuarioRepositoryEmMemoria;
@@ -50,7 +51,7 @@ class AprendizadoDeCategoriaTest {
             new RegistrarTransacaoService(transacoes,
                     new CategorizadorEmCamadas(List.of(
                             new RegraDoUsuarioStrategy(regras), new DicionarioPadraoStrategy(categorias))),
-                    categorias, notificador, clock),
+                    categorias, notificador, new PublicadorDeEventosFalso(), clock),
             new ConsultarExtratoDoDiaService(transacoes),
             new ListarCategoriasService(categorias, regras),
             new DefinirOrcamentoService(categorias, new OrcamentoRepositoryEmMemoria()),

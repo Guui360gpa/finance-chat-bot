@@ -5,7 +5,9 @@ import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoComando
 import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoUseCase;
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
+import br.com.guilherme.financebot.application.port.out.PublicadorDeEventos;
 import br.com.guilherme.financebot.application.port.out.TransacaoRepository;
+import br.com.guilherme.financebot.domain.event.TransacaoRegistradaEvent;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
@@ -17,10 +19,10 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Caso de uso: categoriza, registra a transação e confirma ao usuário.
+ * Caso de uso: categoriza, registra a transação, anuncia o registro e confirma ao usuário.
  * Com categoria, a confirmação leva um botão para trocá-la, porque o dicionário pode errar.
  * Sem categoria, vai junto com a pergunta "qual é a certa?".
- * Salva antes de notificar: se o Telegram falhar, o dado não se perde.
+ * Salva e anuncia antes de notificar: se o Telegram falhar, nem o dado nem o evento se perdem.
  * Java puro: o Clock vem de fora e as dependências são as portas.
  */
 
@@ -32,15 +34,18 @@ public class RegistrarTransacaoService implements RegistrarTransacaoUseCase {
     private final CategorizadorStrategy categorizador;
     private final CategoriaRepository categorias;
     private final NotificadorPort notificador;
+    private final PublicadorDeEventos eventos;
     private final Clock clock;
 
 
     public RegistrarTransacaoService(TransacaoRepository transacoes, CategorizadorStrategy categorizador,
-                                     CategoriaRepository categorias, NotificadorPort notificador, Clock clock) {
+                                     CategoriaRepository categorias, NotificadorPort notificador,
+                                     PublicadorDeEventos eventos, Clock clock) {
         this.transacoes = Objects.requireNonNull(transacoes,"transacoes não pode ser nulo");
         this.categorizador = Objects.requireNonNull(categorizador, "categorizador não pode ser nulo");
         this.categorias = Objects.requireNonNull(categorias, "categorias não pode ser nulo");
         this.notificador = Objects.requireNonNull(notificador, "notificador não pode ser nulo");
+        this.eventos = Objects.requireNonNull(eventos, "eventos não pode ser nulo");
         this.clock = Objects.requireNonNull(clock, "clock não pode ser nulo");
     }
 
@@ -66,6 +71,7 @@ public class RegistrarTransacaoService implements RegistrarTransacaoUseCase {
         categoria.ifPresent(c -> nova.categorizar(c.getId()));
 
         Transacao salva = transacoes.salvar(nova);
+        eventos.publicar(new TransacaoRegistradaEvent(comando.usuario(), salva));
         confirmar(comando.usuario(), salva, categoria, montarConfirmacao(salva, categoria, comando.data()));
         return salva;
     }

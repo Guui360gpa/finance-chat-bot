@@ -3,6 +3,7 @@ package br.com.guilherme.financebot.application.service;
 import br.com.guilherme.financebot.application.categorizacao.CategorizadorStrategy;
 import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoComando;
 import br.com.guilherme.financebot.application.port.out.TransacaoRepository;
+import br.com.guilherme.financebot.domain.event.TransacaoRegistradaEvent;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
@@ -11,6 +12,7 @@ import br.com.guilherme.financebot.domain.valueobject.Usuario;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
+import br.com.guilherme.financebot.testsupport.PublicadorDeEventosFalso;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -35,13 +37,14 @@ class RegistrarTransacaoServiceTest {
     private final TransacaoRepositoryEmMemoria repositorio = new TransacaoRepositoryEmMemoria();
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
     private final NotificadorFalso notificador = new NotificadorFalso();
+    private final PublicadorDeEventosFalso eventos = new PublicadorDeEventosFalso();
 
     private RegistrarTransacaoService servicoComRelogioEm(String instante) {
         return servico(instante, SEM_CATEGORIA);
     }
 
     private RegistrarTransacaoService servico(String instante, CategorizadorStrategy categorizador) {
-        return new RegistrarTransacaoService(repositorio, categorizador, categorias, notificador,
+        return new RegistrarTransacaoService(repositorio, categorizador, categorias, notificador, eventos,
                 Clock.fixed(Instant.parse(instante), ZoneOffset.UTC));
     }
 
@@ -69,6 +72,31 @@ class RegistrarTransacaoServiceTest {
             assertThat(salva.getMensagemOriginal()).isEqualTo("gastei 45 no mercado");
             assertThat(salva.getCategoriaId()).isNull();
             assertThat(salva.getCriadaEm()).isEqualTo(Instant.parse(MEIO_DIA_EM_SP));
+        }
+    }
+
+    @Nested
+    @DisplayName("Evento")
+    class Evento {
+
+        @Test
+        void anunciaATransacaoJaGravadaECategorizada() {
+            Categoria alimentacao = Categoria.reconstruir(10L, 1L, "Alimentação");
+
+            Transacao salva = servico(MEIO_DIA_EM_SP, (usuarioId, descricao) -> Optional.of(alimentacao))
+                    .registrar(gasto(LocalDate.of(2026, 3, 1)));
+
+            assertThat(eventos.publicados()).containsExactly(new TransacaoRegistradaEvent(usuario, salva));
+            assertThat(eventos.publicados().getFirst().transacao().getId()).isNotNull();
+            assertThat(eventos.publicados().getFirst().transacao().getCategoriaId()).isEqualTo(10L);
+        }
+
+        @Test
+        void anunciaTambemQuandoNaoHaCategoria() {
+            servico(MEIO_DIA_EM_SP, SEM_CATEGORIA).registrar(gasto(LocalDate.of(2026, 3, 1)));
+
+            assertThat(eventos.publicados()).singleElement()
+                    .satisfies(e -> assertThat(e.transacao().getCategoriaId()).isNull());
         }
     }
 
@@ -217,12 +245,13 @@ class RegistrarTransacaoServiceTest {
         @Test
         void falhaAoNotificarNaoPerdeATransacao() {
             var telegramFora = new NotificadorForaDoAr(new IllegalStateException("telegram fora"));
-            var servico = new RegistrarTransacaoService(repositorio, SEM_CATEGORIA, categorias, telegramFora,
+            var servico = new RegistrarTransacaoService(repositorio, SEM_CATEGORIA, categorias, telegramFora, eventos,
                     Clock.fixed(Instant.parse(MEIO_DIA_EM_SP), ZoneOffset.UTC));
 
             assertThatThrownBy(() -> servico.registrar(gasto(LocalDate.of(2026, 3, 1))))
                     .isInstanceOf(IllegalStateException.class);
             assertThat(repositorio.todas()).hasSize(1);
+            assertThat(eventos.publicados()).hasSize(1); // o gasto existe, então o orçamento precisa saber
         }
 
         @Test
@@ -243,12 +272,13 @@ class RegistrarTransacaoServiceTest {
                     throw new IllegalStateException("banco fora");
                 }
             };
-            var servico = new RegistrarTransacaoService(bancoFora, SEM_CATEGORIA, categorias, notificador,
+            var servico = new RegistrarTransacaoService(bancoFora, SEM_CATEGORIA, categorias, notificador, eventos,
                     Clock.fixed(Instant.parse(MEIO_DIA_EM_SP), ZoneOffset.UTC));
 
             assertThatThrownBy(() -> servico.registrar(gasto(LocalDate.of(2026, 3, 1))))
                     .isInstanceOf(IllegalStateException.class);
             assertThat(notificador.enviados()).isEmpty();
+            assertThat(eventos.publicados()).isEmpty(); // não se anuncia o que não aconteceu
         }
     }
 }

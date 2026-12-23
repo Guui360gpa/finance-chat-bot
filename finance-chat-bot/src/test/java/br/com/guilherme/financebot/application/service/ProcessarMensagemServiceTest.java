@@ -13,6 +13,7 @@ import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
 import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
+import br.com.guilherme.financebot.testsupport.PublicadorDeEventosFalso;
 import br.com.guilherme.financebot.testsupport.OrcamentoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.RegraCategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
@@ -47,7 +48,8 @@ class ProcessarMensagemServiceTest {
         return new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, categorias, clock),
                 new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser())),
-                new RegistrarTransacaoService(transacoes, new DicionarioPadraoStrategy(categorias), categorias, canal, clock),
+                new RegistrarTransacaoService(transacoes, new DicionarioPadraoStrategy(categorias), categorias, canal,
+                        new PublicadorDeEventosFalso(), clock),
                 new ConsultarExtratoDoDiaService(transacoes),
                 new ListarCategoriasService(categorias, regras),
                 new DefinirOrcamentoService(categorias, orcamentos),

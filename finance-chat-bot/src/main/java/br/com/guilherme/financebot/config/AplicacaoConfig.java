@@ -17,6 +17,7 @@ import br.com.guilherme.financebot.application.port.in.RegistrarTransacaoUseCase
 import br.com.guilherme.financebot.application.port.out.CategoriaRepository;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.application.port.out.OrcamentoRepository;
+import br.com.guilherme.financebot.application.port.out.PublicadorDeEventos;
 import br.com.guilherme.financebot.application.port.out.RegraCategoriaRepository;
 import br.com.guilherme.financebot.application.port.out.TransacaoRepository;
 import br.com.guilherme.financebot.application.port.out.UpdateProcessadoRepository;
@@ -56,8 +57,9 @@ public class AplicacaoConfig {
     RegistrarTransacaoUseCase registrarTransacaoUseCase(TransacaoRepository transacoes,
                                                         CategorizadorStrategy categorizador,
                                                         CategoriaRepository categorias,
-                                                        NotificadorPort notificador, Clock clock) {
-        return new RegistrarTransacaoService(transacoes, categorizador, categorias, notificador, clock);
+                                                        NotificadorPort notificador,
+                                                        PublicadorDeEventos eventos, Clock clock) {
+        return new RegistrarTransacaoService(transacoes, categorizador, categorias, notificador, eventos, clock);
     }
 
     @Bean
