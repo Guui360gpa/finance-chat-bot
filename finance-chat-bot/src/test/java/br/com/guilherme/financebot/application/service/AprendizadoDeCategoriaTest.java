@@ -64,7 +64,7 @@ class AprendizadoDeCategoriaTest {
             new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
             new DesfazerUltimaTransacaoService(transacoes, consultarImpacto,
                     new AlertaEnviadoRepositoryEmMemoria(), notificador, clock),
-            notificador, clock);
+            notificador);
 
     private final EscolherCategoriaUseCase escolherCategoria =
             new EscolherCategoriaService(usuarios, transacoes, categorias, regras, consultarImpacto, notificador,
@@ -74,7 +74,7 @@ class AprendizadoDeCategoriaTest {
             new PedirTrocaDeCategoriaService(usuarios, transacoes, categorias, notificador);
 
     private void escrever(long quem, String texto) {
-        processarMensagem.processar(new MensagemRecebida(1L, quem, "Alguém", texto));
+        processarMensagem.processar(new MensagemRecebida(1L, quem, "Alguém", texto, clock.instant()));
     }
 
     /** Toca num dos botões da última pergunta, como o usuário faria. */

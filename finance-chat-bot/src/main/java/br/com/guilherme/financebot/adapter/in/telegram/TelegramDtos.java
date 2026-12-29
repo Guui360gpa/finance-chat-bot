@@ -28,8 +28,9 @@ public final class TelegramDtos {
     public record CallbackQuery(String id, From from, Message message, String data) {
     }
 
+    /** "date" é quando a mensagem foi enviada, em segundos desde 1970 (UTC). O Telegram sempre o manda. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Message(From from, Chat chat, String text) {
+    public record Message(From from, Chat chat, Long date, String text) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

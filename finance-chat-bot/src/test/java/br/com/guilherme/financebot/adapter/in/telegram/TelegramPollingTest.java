@@ -15,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,12 +39,12 @@ class TelegramPollingTest {
     }
 
     private static Update update(long id, String texto) {
-        return new Update(id, new Message(new From(999L, "Guilherme", null), new Chat("private"), texto), null);
+        return new Update(id, new Message(new From(999L, "Guilherme", null), new Chat("private"), 1772000000L, texto), null);
     }
 
     private static Update toque(long id, String dados) {
         return new Update(id, null, new CallbackQuery("cb-" + id, new From(999L, "Guilherme", null),
-                new Message(null, new Chat("private"), "Qual é a certa?"), dados));
+                new Message(null, new Chat("private"), 1772000000L, "Qual é a certa?"), dados));
     }
 
     private List<String> textosRecebidos() {
@@ -112,7 +113,7 @@ class TelegramPollingTest {
                             "chat":{"id":999,"type":"private"},"date":1772000000,"text":"gastei 45 no mercado"}},
                           {"update_id":102,"message":{"message_id":2,
                             "from":{"id":999,"first_name":"Guilherme"},
-                            "chat":{"id":999,"type":"private"},"sticker":{"file_id":"x"}}}
+                            "chat":{"id":999,"type":"private"},"date":1772000001,"sticker":{"file_id":"x"}}}
                         ]}""", MediaType.APPLICATION_JSON));
         servidor.expect(requestTo(BASE + "/getUpdates?timeout=30&offset=103"))
                 .andRespond(withSuccess("{\"ok\":true,\"result\":[]}", MediaType.APPLICATION_JSON));
@@ -120,7 +121,8 @@ class TelegramPollingTest {
         Long primeiro = polling.buscarEProcessarLote(null);
         Long segundo = polling.buscarEProcessarLote(primeiro);
 
-        assertThat(recebidas).containsExactly(new MensagemRecebida(101, 999L, "Guilherme Paiva", "gastei 45 no mercado"));
+        assertThat(recebidas).containsExactly(new MensagemRecebida(
+                101, 999L, "Guilherme Paiva", "gastei 45 no mercado", Instant.parse("2026-02-25T06:13:20Z")));
         assertThat(primeiro).isEqualTo(103L);
         assertThat(segundo).isEqualTo(103L);
         servidor.verify();

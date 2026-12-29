@@ -42,12 +42,16 @@ class ProcessarMensagemServiceTest {
     private final OrcamentoRepositoryEmMemoria orcamentos = new OrcamentoRepositoryEmMemoria();
     private final NotificadorFalso notificador = new NotificadorFalso();
 
+    /** O momento em que o bot lê a mensagem. */
+    private Instant agora;
+
     private ProcessarMensagemService servico(String instante) {
         return servico(instante, notificador);
     }
 
     private ProcessarMensagemService servico(String instante, NotificadorPort canal) {
-        Clock clock = Clock.fixed(Instant.parse(instante), ZoneOffset.UTC);
+        agora = Instant.parse(instante);
+        Clock clock = Clock.fixed(agora, ZoneOffset.UTC);
         var consultarImpacto = new ConsultarImpactoNoOrcamento(
                 orcamentos, transacoes, categorias, new CalculadoraOrcamento());
         return new ProcessarMensagemService(
@@ -63,12 +67,16 @@ class ProcessarMensagemServiceTest {
                 new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
                 new DesfazerUltimaTransacaoService(transacoes, consultarImpacto,
                         new AlertaEnviadoRepositoryEmMemoria(), canal, clock),
-                canal,
-                clock);
+                canal);
     }
 
+    /** Uma mensagem lida assim que foi enviada. */
     private MensagemRecebida mensagem(String texto) {
-        return new MensagemRecebida(1L, 999L, "Guilherme", texto);
+        return mensagem(texto, agora);
+    }
+
+    private static MensagemRecebida mensagem(String texto, Instant enviadaEm) {
+        return new MensagemRecebida(1L, 999L, "Guilherme", texto, enviadaEm);
     }
 
     private String ultimaResposta() {
@@ -114,6 +122,21 @@ class ProcessarMensagemServiceTest {
         assertThat(transacoes.todas()).singleElement()
                 .extracting(Transacao::getTipo).isEqualTo(TipoTransacao.RECEITA);
         assertThat(ultimaResposta()).startsWith("Receita registrada: R$ 3.000,00");
+    }
+
+    /** O bot ficou desligado na virada do ano: o Telegram guardou a mensagem e a entregou de manhã. */
+    @Test
+    void mensagemLidaNoDiaSeguinteFicaNoDiaEmQueFoiEnviada() {
+        Instant as23h50De31 = Instant.parse("2027-01-01T02:50:00Z");
+        var servico = servico("2027-01-01T12:00:00Z"); // 9h de 01/01 em São Paulo
+
+        servico.processar(mensagem("gastei 45 no mercado", as23h50De31));
+        assertThat(ultimaResposta()).contains("em 31/12/2026");
+        servico.processar(mensagem("gastei 30 no cinema ontem", as23h50De31));
+        assertThat(ultimaResposta()).contains("em 30/12/2026");
+
+        assertThat(transacoes.todas()).extracting(Transacao::getOcorridaEm)
+                .containsExactly(Instant.parse("2026-12-31T15:00:00Z"), Instant.parse("2026-12-30T15:00:00Z"));
     }
 
     @Test

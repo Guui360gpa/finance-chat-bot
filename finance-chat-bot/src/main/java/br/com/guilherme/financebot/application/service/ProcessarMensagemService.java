@@ -8,7 +8,6 @@ import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
 
-import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Objects;
@@ -36,7 +35,6 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
     private final DefinirOrcamentoUseCase definirOrcamento;
     private final DesfazerUltimaTransacaoUseCase desfazerUltima;
     private final NotificadorPort notificador;
-    private final Clock clock;
 
     public ProcessarMensagemService(ObterOuCriarUsuario obterOuCriarUsuario,
                                     InterpretadorMensagem interpretador,
@@ -47,8 +45,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
                                     CriarCategoriaUseCase criarCategoria,
                                     DefinirOrcamentoUseCase definirOrcamento,
                                     DesfazerUltimaTransacaoUseCase desfazerUltima,
-                                    NotificadorPort notificador,
-                                    Clock clock) {
+                                    NotificadorPort notificador) {
         this.obterOuCriarUsuario = Objects.requireNonNull(obterOuCriarUsuario);
         this.interpretador = Objects.requireNonNull(interpretador);
         this.registrarTransacao = Objects.requireNonNull(registrarTransacao);
@@ -59,7 +56,6 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
         this.definirOrcamento = Objects.requireNonNull(definirOrcamento);
         this.desfazerUltima = Objects.requireNonNull(desfazerUltima);
         this.notificador = Objects.requireNonNull(notificador);
-        this.clock = Objects.requireNonNull(clock);
     }
 
     @Override
@@ -67,7 +63,9 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
         Objects.requireNonNull(mensagem, "mensagem não pode ser nula");
 
         Usuario usuario = obterOuCriarUsuario.executar(mensagem.telegramId(), mensagem.nome());
-        LocalDate hoje = LocalDate.ofInstant(clock.instant(), usuario.getFusoHorario());
+        // O dia em que a pessoa escreveu, e não o dia em que o bot leu: se ele passou a noite desligado, o
+        // gasto das 23h continua sendo de ontem.
+        LocalDate hoje = LocalDate.ofInstant(mensagem.enviadaEm(), usuario.getFusoHorario());
         MensagemInterpretada interpretada = interpretador.interpretar(mensagem.texto(), hoje);
 
         try {

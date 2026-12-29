@@ -11,6 +11,7 @@ import br.com.guilherme.financebot.application.port.in.EscolhaDeCategoria;
 import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
 import br.com.guilherme.financebot.application.port.in.PedidoDeTroca;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -28,14 +29,16 @@ final class TelegramUpdateMapper {
 
     static Optional<MensagemRecebida> paraMensagem(Update update) {
         Message mensagem = update.message();
-        if (mensagem == null || mensagem.text() == null || mensagem.from() == null) {
+        if (mensagem == null || mensagem.text() == null || mensagem.from() == null
+                || mensagem.date() == null) {
             return Optional.empty();
         }
         if (!ehPrivado(mensagem.chat())) {
             return Optional.empty();
         }
         return Optional.of(new MensagemRecebida(
-                update.updateId(), mensagem.from().id(), nomeCompleto(mensagem.from()), mensagem.text()));
+                update.updateId(), mensagem.from().id(), nomeCompleto(mensagem.from()), mensagem.text(),
+                Instant.ofEpochSecond(mensagem.date())));
     }
 
     static Optional<EscolhaDeCategoria> paraEscolha(Update update) {

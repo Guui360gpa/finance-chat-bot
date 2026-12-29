@@ -5,6 +5,7 @@ import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.testsupport.UpdateProcessadoRepositoryEmMemoria;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,7 +21,7 @@ class ProcessarMensagemIdempotenteTest {
     private final ProcessarMensagemIdempotente casoDeUso = new ProcessarMensagemIdempotente(updates, delegado);
 
     private MensagemRecebida mensagem(long updateId) {
-        return new MensagemRecebida(updateId, 999L, "Guilherme", "gastei 45 no mercado");
+        return new MensagemRecebida(updateId, 999L, "Guilherme", "gastei 45 no mercado", Instant.EPOCH);
     }
 
     @Test

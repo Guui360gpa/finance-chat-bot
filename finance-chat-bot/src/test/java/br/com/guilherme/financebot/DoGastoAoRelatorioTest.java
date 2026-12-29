@@ -79,7 +79,7 @@ class DoGastoAoRelatorioTest {
 
     private void escrever(long telegramId, String quando, String texto) {
         relogio.irPara(Instant.parse(quando));
-        processarMensagem.processar(new MensagemRecebida(++ultimoUpdate, telegramId, "x", texto));
+        processarMensagem.processar(new MensagemRecebida(++ultimoUpdate, telegramId, "x", texto, relogio.instant()));
     }
 
     /** O bot ligado entre dois momentos: o relógio anda de hora em hora, e o scheduler roda em cada uma. */

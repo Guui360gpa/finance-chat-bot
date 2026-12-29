@@ -76,7 +76,7 @@ class DaMensagemAoAlertaTest {
     }
 
     private void entregar(long updateId, String texto) {
-        processarMensagem.processar(new MensagemRecebida(updateId, GUILHERME, "Guilherme", texto));
+        processarMensagem.processar(new MensagemRecebida(updateId, GUILHERME, "Guilherme", texto, clock.instant()));
     }
 
     /** O que o bot respondeu depois da última chamada deste método. */

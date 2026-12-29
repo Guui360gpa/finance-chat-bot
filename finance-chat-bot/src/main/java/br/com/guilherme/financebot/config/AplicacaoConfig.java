@@ -149,7 +149,7 @@ public class AplicacaoConfig {
         var servico = new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, categorias, clock), interpretador, registrarTransacao,
                 consultarExtratoDoDia, gerarResumo, listarCategorias, criarCategoria, definirOrcamento,
-                desfazerUltima, notificador, clock);
+                desfazerUltima, notificador);
         return new ProcessarMensagemTransacional(new ProcessarMensagemIdempotente(updates, servico));
     }
 
