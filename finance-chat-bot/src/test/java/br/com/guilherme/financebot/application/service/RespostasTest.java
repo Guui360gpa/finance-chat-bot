@@ -2,16 +2,22 @@ package br.com.guilherme.financebot.application.service;
 
 import br.com.guilherme.financebot.application.port.in.CategoriaComPalavras;
 import br.com.guilherme.financebot.domain.model.Extrato;
+import br.com.guilherme.financebot.domain.model.ResumoMensal;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
+import br.com.guilherme.financebot.domain.valueobject.ConsumoOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
+import br.com.guilherme.financebot.domain.valueobject.GastoPorCategoria;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -58,6 +64,41 @@ class RespostasTest {
         var extrato = new Extrato(List.of(transacao(TipoTransacao.DESPESA, "10", null, "2026-03-01T12:00:00Z")));
 
         assertThat(Respostas.extratoDoDia(DIA, extrato)).contains("\n- Despesa: R$ 10,00\n");
+    }
+
+    private static GastoPorCategoria gasto(String categoria, String valor, String limite) {
+        return new GastoPorCategoria(
+                Optional.ofNullable(categoria).map(nome -> Categoria.reconstruir(1L, 1L, nome)), Dinheiro.de(valor),
+                Optional.ofNullable(limite).map(l -> new ConsumoOrcamento(Dinheiro.de(l), Dinheiro.de(valor))));
+    }
+
+    private static String resumo(TipoTransacao tipo, String valor, List<GastoPorCategoria> gastos) {
+        var extrato = new Extrato(List.of(transacao(tipo, valor, "x", "2026-03-01T12:00:00Z")));
+        return Respostas.resumoAteAgora(new ResumoMensal(YearMonth.of(2026, 3), extrato, gastos));
+    }
+
+    @Test
+    void resumoMostraGastoSemCategoriaECategoriaComOrcamentoSemGasto() {
+        assertThat(resumo(TipoTransacao.DESPESA, "30", List.of(gasto("Lazer", "0", "200"), gasto(null, "30", null))))
+                .endsWith("Gastos por categoria:\n- Sem categoria: R$ 30,00\n- Lazer: R$ 0,00 (0% de R$ 200,00)");
+    }
+
+    @Test
+    void resumoSoComReceitasNaoTemAParteDosGastos() {
+        assertThat(resumo(TipoTransacao.RECEITA, "3000", List.of())).endsWith("Saldo: R$ 3.000,00");
+    }
+
+    @Test
+    void resumoComMuitasCategoriasSomaAsMenoresParaCaberNoLimiteDoTelegram() {
+        var enorme = gasto("c".repeat(Categoria.NOME_MAX), "9999999999.99", "0.01");
+        List<GastoPorCategoria> gastos = new ArrayList<>(Collections.nCopies(20, enorme));
+        gastos.add(gasto("Pets", "10", null));
+
+        assertThat(resumo(TipoTransacao.DESPESA, "1", gastos))
+                .endsWith("\n- Mais 1 categoria: R$ 10,00").hasSizeLessThanOrEqualTo(4096);
+
+        gastos.add(gasto("Livros", "5.50", null));
+        assertThat(resumo(TipoTransacao.DESPESA, "1", gastos)).endsWith("\n- Mais 2 categorias: R$ 15,50");
     }
 
     private static CategoriaComPalavras categoria(String nome, List<String> palavras) {

@@ -10,6 +10,7 @@ import br.com.guilherme.financebot.domain.valueobject.Usuario;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -29,6 +30,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
     private final InterpretadorMensagem interpretador;
     private final RegistrarTransacaoUseCase registrarTransacao;
     private final ConsultarExtratoDoDiaUseCase consultarExtratoDoDia;
+    private final GerarResumoUseCase gerarResumo;
     private final ListarCategoriasUseCase listarCategorias;
     private final CriarCategoriaUseCase criarCategoria;
     private final DefinirOrcamentoUseCase definirOrcamento;
@@ -40,6 +42,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
                                     InterpretadorMensagem interpretador,
                                     RegistrarTransacaoUseCase registrarTransacao,
                                     ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
+                                    GerarResumoUseCase gerarResumo,
                                     ListarCategoriasUseCase listarCategorias,
                                     CriarCategoriaUseCase criarCategoria,
                                     DefinirOrcamentoUseCase definirOrcamento,
@@ -50,6 +53,7 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
         this.interpretador = Objects.requireNonNull(interpretador);
         this.registrarTransacao = Objects.requireNonNull(registrarTransacao);
         this.consultarExtratoDoDia = Objects.requireNonNull(consultarExtratoDoDia);
+        this.gerarResumo = Objects.requireNonNull(gerarResumo);
         this.listarCategorias = Objects.requireNonNull(listarCategorias);
         this.criarCategoria = Objects.requireNonNull(criarCategoria);
         this.definirOrcamento = Objects.requireNonNull(definirOrcamento);
@@ -93,10 +97,12 @@ public class ProcessarMensagemService implements ProcessarMensagemUseCase {
             case AJUDA -> notificador.notificar(usuario, Respostas.AJUDA);
             case HOJE -> notificador.notificar(usuario,
                     Respostas.extratoDoDia(hoje, consultarExtratoDoDia.consultar(usuario, hoje)));
+            case RESUMO -> notificador.notificar(usuario,
+                    Respostas.resumoAteAgora(gerarResumo.gerar(usuario, YearMonth.from(hoje))));
             case CATEGORIAS -> notificador.notificar(usuario, tratarCategorias(usuario, interpretado.argumentos()));
             case ORCAMENTO -> notificador.notificar(usuario, tratarOrcamento(usuario, interpretado.argumentos()));
             case DESFAZER -> desfazerUltima.desfazer(usuario);
-            // Os demais comandos chegam nas próximas etapas.
+            // Hoje todos estão acima. Sem isto, um comando novo no enum seria ignorado em silêncio.
             default -> notificador.notificar(usuario, Respostas.COMANDO_INDISPONIVEL);
         }
     }

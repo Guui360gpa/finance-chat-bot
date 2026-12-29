@@ -4,13 +4,16 @@ import br.com.guilherme.financebot.application.port.in.CategoriaComPalavras;
 import br.com.guilherme.financebot.application.port.in.ResultadoNovaCategoria;
 import br.com.guilherme.financebot.application.port.in.ResultadoOrcamento;
 import br.com.guilherme.financebot.domain.model.Extrato;
+import br.com.guilherme.financebot.domain.model.ResumoMensal;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.ConsumoOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
+import br.com.guilherme.financebot.domain.valueobject.GastoPorCategoria;
 import br.com.guilherme.financebot.domain.valueobject.NivelAlerta;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
@@ -35,6 +38,7 @@ public final class Respostas {
 
             Comandos:
             /hoje mostra o que você registrou hoje
+            /resumo mostra como está o seu mês até agora
             /categorias mostra as categorias e o que eu já aprendi
             /categorias nova Pets cria uma categoria sua
             /orcamento alimentação 800 define quanto você quer gastar por mês numa categoria
@@ -42,6 +46,9 @@ public final class Respostas {
 
     /** O Telegram recusa mensagens com mais de 4096 caracteres, e as palavras aprendidas só crescem. */
     static final int MAX_PALAVRAS_POR_CATEGORIA = 8;
+
+    /** Pelo mesmo motivo: não há limite de categorias próprias. As que passam disto são somadas numa linha. */
+    static final int MAX_CATEGORIAS_NO_RESUMO = 20;
 
     static final String COMANDO_INDISPONIVEL =
             "Esse comando ainda não está disponível. Por enquanto, envie despesas e receitas, "
@@ -137,7 +144,52 @@ public final class Respostas {
     /** Cita o mês porque nem sempre é o atual: um gasto de "ontem" pode ser do mês passado. */
     private static String nomeDoOrcamento(ImpactoNoOrcamento impacto) {
         return "orçamento de " + impacto.categoria().getNome() + " de "
-                + impacto.mes().getMonth().getDisplayName(TextStyle.FULL, PT_BR);
+                + nomeDoMes(impacto.mes());
+    }
+
+    private static String nomeDoMes(YearMonth mes) {
+        return mes.getMonth().getDisplayName(TextStyle.FULL, PT_BR);
+    }
+
+    /** Resposta do /resumo. "Até agora" porque o mês ainda não acabou. */
+    static String resumoAteAgora(ResumoMensal resumo) {
+        String mes = nomeDoMes(resumo.mes());
+        if (resumo.estaVazio()) {
+            return "Nenhuma transação registrada em " + mes + " até agora.";
+        }
+        String titulo = mes.substring(0, 1).toUpperCase(PT_BR) + mes.substring(1) + " até agora";
+        return titulo + "\n\n" + totais(resumo.extrato()) + gastosPorCategoria(resumo.porCategoria());
+    }
+
+    /** Vazio se o mês só tem receitas e nenhum orçamento. */
+    private static String gastosPorCategoria(List<GastoPorCategoria> gastos) {
+        if (gastos.isEmpty()) {
+            return "";
+        }
+        StringBuilder texto = new StringBuilder("\n\nGastos por categoria:");
+        gastos.stream().limit(MAX_CATEGORIAS_NO_RESUMO).forEach(gasto -> texto
+                .append("\n- ").append(gasto.categoria().map(Categoria::getNome).orElse("Sem categoria"))
+                .append(": ").append(gasto.gasto().formatar())
+                .append(gasto.consumo().map(Respostas::parteDoOrcamento).orElse("")));
+
+        int restantes = gastos.size() - MAX_CATEGORIAS_NO_RESUMO;
+        if (restantes > 0) {
+            Dinheiro soma = gastos.stream().skip(MAX_CATEGORIAS_NO_RESUMO)
+                    .map(GastoPorCategoria::gasto).reduce(Dinheiro.zero(), Dinheiro::somar);
+            texto.append("\n- Mais ").append(restantes).append(restantes == 1 ? " categoria: " : " categorias: ")
+                    .append(soma.formatar());
+        }
+        return texto.toString();
+    }
+
+    private static String parteDoOrcamento(ConsumoOrcamento consumo) {
+        return " (" + consumo.percentual() + "% de " + consumo.limite().formatar() + ")";
+    }
+
+    private static String totais(Extrato extrato) {
+        return "Receitas: " + extrato.totalReceitas().formatar()
+                + "\nDespesas: " + extrato.totalDespesas().formatar()
+                + "\nSaldo: " + extrato.saldo().formatar();
     }
 
     /** Resposta do /categorias: uma por linha, com as palavras que o usuário ensinou. */
@@ -194,9 +246,6 @@ public final class Respostas {
                 texto.append(" (").append(transacao.getDescricao()).append(")");
             }
         }
-        texto.append("\n\nReceitas: ").append(extrato.totalReceitas().formatar())
-                .append("\nDespesas: ").append(extrato.totalDespesas().formatar())
-                .append("\nSaldo: ").append(extrato.saldo().formatar());
-        return texto.toString();
+        return texto.append("\n\n").append(totais(extrato)).toString();
     }
 }

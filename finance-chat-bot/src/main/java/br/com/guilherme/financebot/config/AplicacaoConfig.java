@@ -124,6 +124,7 @@ public class AplicacaoConfig {
                                                       CategoriaRepository categorias,
                                                       RegistrarTransacaoUseCase registrarTransacao,
                                                       ConsultarExtratoDoDiaUseCase consultarExtratoDoDia,
+                                                      GerarResumoUseCase gerarResumo,
                                                       ListarCategoriasUseCase listarCategorias,
                                                       CriarCategoriaUseCase criarCategoria,
                                                       DefinirOrcamentoUseCase definirOrcamento,
@@ -134,8 +135,8 @@ public class AplicacaoConfig {
         var interpretador = new InterpretadorMensagem(List.of(new ComandoParser(), new GastoRegexParser()));
         var servico = new ProcessarMensagemService(
                 new ObterOuCriarUsuario(usuarios, categorias, clock), interpretador, registrarTransacao,
-                consultarExtratoDoDia, listarCategorias, criarCategoria, definirOrcamento, desfazerUltima,
-                notificador, clock);
+                consultarExtratoDoDia, gerarResumo, listarCategorias, criarCategoria, definirOrcamento,
+                desfazerUltima, notificador, clock);
         return new ProcessarMensagemTransacional(new ProcessarMensagemIdempotente(updates, servico));
     }
 

@@ -58,6 +58,7 @@ class AprendizadoDeCategoriaTest {
                             new RegraDoUsuarioStrategy(regras), new DicionarioPadraoStrategy(categorias))),
                     categorias, consultarImpacto, notificador, new PublicadorDeEventosFalso(), clock),
             new ConsultarExtratoDoDiaService(transacoes),
+            new GerarResumoService(transacoes, categorias, orcamentos, new CalculadoraOrcamento()),
             new ListarCategoriasService(categorias, regras),
             new CriarCategoriaService(categorias),
             new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),

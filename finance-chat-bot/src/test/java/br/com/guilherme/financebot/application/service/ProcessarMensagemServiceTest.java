@@ -57,6 +57,7 @@ class ProcessarMensagemServiceTest {
                         consultarImpacto, canal,
                         new PublicadorDeEventosFalso(), clock),
                 new ConsultarExtratoDoDiaService(transacoes),
+                new GerarResumoService(transacoes, categorias, orcamentos, new CalculadoraOrcamento()),
                 new ListarCategoriasService(categorias, regras),
                 new CriarCategoriaService(categorias),
                 new DefinirOrcamentoService(categorias, orcamentos, new AlertaEnviadoRepositoryEmMemoria()),
@@ -149,11 +150,37 @@ class ProcessarMensagemServiceTest {
     }
 
     @Test
-    void comandoAindaNaoImplementadoAvisaOUsuario() {
-        servico(MEIO_DIA_EM_SP).processar(mensagem("/resumo"));
+    void comandoResumoMostraOMesAtual() {
+        var servico = servico(MEIO_DIA_EM_SP);
+        servico.processar(mensagem("/orcamento alimentação 800"));
+        servico.processar(mensagem("recebi 3000 salário"));
+        servico.processar(mensagem("uber 23,50"));
+        servico.processar(mensagem("gastei 640 no mercado"));
 
-        assertThat(transacoes.todas()).isEmpty();
-        assertThat(ultimaResposta()).isEqualTo(Respostas.COMANDO_INDISPONIVEL);
+        servico.processar(mensagem("/resumo"));
+
+        assertThat(ultimaResposta()).isEqualTo("""
+                Março até agora
+
+                Receitas: R$ 3.000,00
+                Despesas: R$ 663,50
+                Saldo: R$ 2.336,50
+
+                Gastos por categoria:
+                - Alimentação: R$ 640,00 (80% de R$ 800,00)
+                - Transporte: R$ 23,50""");
+    }
+
+    @Test
+    void oMesDoResumoEhODoFusoDoUsuario() {
+        // 02:00Z de 01/03 ainda é 28/02 em São Paulo; às 04:00Z já é março lá.
+        servico("2026-03-01T02:00:00Z").processar(mensagem("gastei 45 no mercado"));
+
+        servico("2026-03-01T02:30:00Z").processar(mensagem("/resumo"));
+        assertThat(ultimaResposta()).startsWith("Fevereiro até agora").contains("Despesas: R$ 45,00");
+
+        servico("2026-03-01T04:00:00Z").processar(mensagem("/resumo"));
+        assertThat(ultimaResposta()).isEqualTo("Nenhuma transação registrada em março até agora.");
     }
 
     @Test
