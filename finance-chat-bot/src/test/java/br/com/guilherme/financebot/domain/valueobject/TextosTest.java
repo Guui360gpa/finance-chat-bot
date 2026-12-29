@@ -1,4 +1,4 @@
-package br.com.guilherme.financebot.domain.model;
+package br.com.guilherme.financebot.domain.valueobject;
 
 import org.junit.jupiter.api.Test;
 

@@ -1,8 +1,8 @@
 package br.com.guilherme.financebot.domain.model;
 
 
-import br.com.guilherme.financebot.adapter.out.persistence.TransacaoEntity;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
+import br.com.guilherme.financebot.domain.valueobject.Textos;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import lombok.Getter;
 
@@ -39,20 +39,6 @@ public final class Transacao {
         this.mensagemOriginal = mensagemOriginal;
         this.desfeitaEm = desfeitaEm;
         this.criadaEm = Objects.requireNonNull(criadaEm, "criadaEm não pode ser nulo");
-    }
-
-    public Transacao(TransacaoEntity e) {
-
-        this.id = Objects.requireNonNull(e.getId(), "id não pode ser nulo");
-        this.usuarioId = Objects.requireNonNull(e.getUsuarioId(), "usuarioId não pode ser nulo");
-        this.categoriaId = e.getCategoriaId();
-        this.tipo = Objects.requireNonNull(e.getTipo(), "tipo não pode ser nulo");
-        this.valor = validarValor(Dinheiro.de(e.getValor()));
-        this.descricao = normalizarDescricao(e.getDescricao());
-        this.ocorridaEm = Objects.requireNonNull(e.getOcorridaEm(), "ocorridaEm não pode ser nulo");
-        this.mensagemOriginal = e.getMensagemOriginal();
-        this.desfeitaEm = e.getDesfeitaEm();
-        this.criadaEm = e.getCriadaEm();
     }
 
     /** Nova transação, sem id e sem categoria (a categorização vem depois). */

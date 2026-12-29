@@ -1,8 +1,6 @@
 package br.com.guilherme.financebot.domain.valueobject;
 
-import br.com.guilherme.financebot.domain.model.Textos;
 import lombok.Getter;
-import org.hibernate.query.sql.internal.ParameterRecognizerImpl;
 
 import java.time.Instant;
 import java.time.ZoneId;

@@ -33,7 +33,7 @@ As dependências só apontam **para dentro**:
 | `adapter` | `application`, `domain`, Spring, JPA, HTTP | (livre, é a borda) |
 | `config` | Todos (monta o quebra-cabeça) | (livre) |
 
-Teste prático: se um `import` em `domain` começar com `org.springframework`, `jakarta.persistence` ou algo do Telegram, a arquitetura foi violada. Na Etapa 5 você audita isso.
+Teste prático: se um `import` em `domain` começar com `org.springframework`, `jakarta.persistence` ou algo do Telegram, a arquitetura foi violada. O `ArquiteturaTest` confere isso a cada build, junto com as outras regras desta tabela.
 
 > Nota sobre `application`: o documento diz que o domínio não conhece Spring. Para `application`, o mais limpo é também evitar Spring, mas é comum aceitar `@Service` e `@Transactional` aqui por praticidade. Decida e documente em um ADR **(sugestão)**.
 
