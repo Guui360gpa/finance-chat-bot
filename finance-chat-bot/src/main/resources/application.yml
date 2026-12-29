@@ -23,8 +23,8 @@ spring:
 telegram:
   bot-token: ${TELEGRAM_BOT_TOKEN}
 
-# A cada hora cheia o bot confere para quem já é dia 1 às 8h, no fuso de cada usuário. Tem que passar
-# uma vez só por hora: mais do que isso repetiria o relatório. RELATORIO_CRON="-" desliga.
+# A cada hora cheia o bot confere quem ainda não recebeu o relatório do mês anterior. O prazo vai do dia 1
+# às 8h até o dia 7, no fuso de cada usuário. RELATORIO_CRON="-" desliga.
 relatorio:
   cron: "${RELATORIO_CRON:0 0 * * * *}"
 

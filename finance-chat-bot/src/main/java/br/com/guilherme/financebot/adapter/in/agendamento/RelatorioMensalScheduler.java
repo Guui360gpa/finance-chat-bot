@@ -13,7 +13,8 @@ import java.util.Objects;
  * mês, mês e dia da semana. Roda a cada hora cheia, todos os dias, porque o dia 1 às 8h chega em momentos
  * diferentes para cada fuso. Quem confere se está na hora de cada usuário é o caso de uso.
  *
- * O Spring não recupera um horário perdido: se o bot estiver desligado nessa hora, nada é enviado.
+ * O Spring não recupera um horário perdido, mas não faz falta: se o bot estava desligado, a próxima hora
+ * cheia encontra o relatório ainda não enviado e o manda.
  */
 @Component
 public class RelatorioMensalScheduler {

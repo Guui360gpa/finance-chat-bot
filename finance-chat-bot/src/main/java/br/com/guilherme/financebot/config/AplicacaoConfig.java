@@ -25,6 +25,7 @@ import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.application.port.out.OrcamentoRepository;
 import br.com.guilherme.financebot.application.port.out.PublicadorDeEventos;
 import br.com.guilherme.financebot.application.port.out.RegraCategoriaRepository;
+import br.com.guilherme.financebot.application.port.out.RelatorioEnviadoRepository;
 import br.com.guilherme.financebot.application.port.out.TransacaoRepository;
 import br.com.guilherme.financebot.application.port.out.UpdateProcessadoRepository;
 import br.com.guilherme.financebot.application.port.out.UsuarioRepository;
@@ -87,9 +88,10 @@ public class AplicacaoConfig {
     @Bean
     EnviarRelatorioMensalUseCase enviarRelatorioMensalUseCase(UsuarioRepository usuarios,
                                                               GerarResumoUseCase gerarResumo,
+                                                              RelatorioEnviadoRepository enviados,
                                                               NotificadorPort notificador, Clock clock) {
         return new EnviarRelatorioMensalService(usuarios, gerarResumo, new CalendarioDoRelatorio(),
-                notificador, clock);
+                enviados, notificador, clock);
     }
 
     @Bean

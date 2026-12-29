@@ -1,6 +1,7 @@
 package br.com.guilherme.financebot.application.service;
 
 import br.com.guilherme.financebot.application.port.out.NotificacaoFalhouException;
+import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
 import br.com.guilherme.financebot.domain.service.CalendarioDoRelatorio;
@@ -9,7 +10,9 @@ import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
 import br.com.guilherme.financebot.testsupport.CategoriaRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
+import br.com.guilherme.financebot.testsupport.NotificadorForaDoAr;
 import br.com.guilherme.financebot.testsupport.OrcamentoRepositoryEmMemoria;
+import br.com.guilherme.financebot.testsupport.RelatorioEnviadoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.TransacaoRepositoryEmMemoria;
 import br.com.guilherme.financebot.testsupport.UsuarioRepositoryEmMemoria;
 import org.junit.jupiter.api.Test;
@@ -29,6 +32,7 @@ class EnviarRelatorioMensalServiceTest {
 
     private final UsuarioRepositoryEmMemoria usuarios = new UsuarioRepositoryEmMemoria();
     private final TransacaoRepositoryEmMemoria transacoes = new TransacaoRepositoryEmMemoria();
+    private final RelatorioEnviadoRepositoryEmMemoria enviados = new RelatorioEnviadoRepositoryEmMemoria();
     private final NotificadorFalso telegram = new NotificadorFalso();
 
     private final Usuario ana = usuarios.salvar(Usuario.novo(111L, "Ana", Instant.parse(DEZEMBRO)));
@@ -40,14 +44,14 @@ class EnviarRelatorioMensalServiceTest {
                 "x", momento, "m", momento));
     }
 
-    private void enviar(NotificadorFalso canal) {
+    private void enviar(NotificadorPort canal) {
         enviar(canal, DIA_1_DE_JANEIRO);
     }
 
-    private void enviar(NotificadorFalso canal, String agora) {
+    private void enviar(NotificadorPort canal, String agora) {
         var gerarResumo = new GerarResumoService(transacoes, new CategoriaRepositoryEmMemoria(),
                 new OrcamentoRepositoryEmMemoria(), new CalculadoraOrcamento());
-        new EnviarRelatorioMensalService(usuarios, gerarResumo, new CalendarioDoRelatorio(), canal,
+        new EnviarRelatorioMensalService(usuarios, gerarResumo, new CalendarioDoRelatorio(), enviados, canal,
                 Clock.fixed(Instant.parse(agora), ZoneOffset.UTC)).enviar();
     }
 
@@ -104,13 +108,38 @@ class EnviarRelatorioMensalServiceTest {
     }
 
     @Test
-    void foraDoDia1NinguemRecebe() {
+    void foraDoPrazoNinguemRecebe() {
         gasto(ana, "30", DEZEMBRO);
 
         enviar(telegram, "2026-12-31T11:00:00Z");
-        enviar(telegram, "2027-01-02T11:00:00Z");
+        enviar(telegram, "2027-01-08T11:00:00Z");
 
         assertThat(telegram.enviados()).isEmpty();
+    }
+
+    @Test
+    void cadaMesSaiUmaVezSo() {
+        gasto(ana, "30", DEZEMBRO);
+        gasto(ana, "50", "2027-01-10T15:00:00Z");
+
+        enviar(telegram, DIA_1_DE_JANEIRO);
+        enviar(telegram, DIA_1_DE_JANEIRO);
+        enviar(telegram, "2027-01-01T12:00:00Z");
+        assertThat(telegram.enviados()).hasSize(1);
+
+        enviar(telegram, "2027-02-01T11:00:00Z");
+        assertThat(telegram.enviados()).hasSize(2);
+        assertThat(telegram.enviados().getLast().mensagem()).startsWith("Relatório de janeiro");
+    }
+
+    @Test
+    void seOTelegramEstavaForaTentaDeNovoNaHoraSeguinte() {
+        gasto(ana, "30", DEZEMBRO);
+
+        enviar(new NotificadorForaDoAr(new NotificacaoFalhouException("telegram fora")), DIA_1_DE_JANEIRO);
+        enviar(telegram, "2027-01-01T12:00:00Z");
+
+        assertThat(destinatarios(telegram)).containsExactly(111L);
     }
 
     @Test
