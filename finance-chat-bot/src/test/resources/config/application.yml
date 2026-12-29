@@ -1,0 +1,12 @@
+# Vale só nos testes e tem prioridade sobre o application.yml do bot.
+#
+# Os testes que usam o banco recebem um contêiner próprio (PostgresDeTeste). Se um deles esquecer de pedi-lo,
+# este endereço inválido faz o teste falhar, em vez de escrever no banco em que você usa o bot.
+spring:
+  datasource:
+    url: jdbc:postgresql://faltou-importar-PostgresDeTeste.invalid/nenhum
+    username: ninguem
+    password: nenhuma
+
+telegram:
+  bot-token: "1:token-falso-dos-testes"

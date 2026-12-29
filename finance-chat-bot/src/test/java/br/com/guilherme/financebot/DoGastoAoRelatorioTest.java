@@ -5,11 +5,13 @@ import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
+import br.com.guilherme.financebot.testsupport.PostgresDeTeste;
 import br.com.guilherme.financebot.testsupport.RelogioDeTeste;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.convention.TestBean;
 
@@ -24,18 +26,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * A promessa da Etapa 4, de ponta a ponta: os gastos do mês viram um relatório que chega sozinho, uma vez.
  *
- * Como o DaMensagemAoAlertaTest, usa o Spring e o PostgreSQL de verdade, no mesmo schema separado.
+ * Como o DaMensagemAoAlertaTest, usa o Spring de verdade e um PostgreSQL em contêiner.
  *
  * O @Scheduled olha o relógio do computador, e não o nosso Clock. Por isso o agendamento fica desligado
  * aqui, e o teste faz o papel dele: avança o relógio e chama o scheduler a cada hora. Que o Spring chama
  * mesmo o método a cada hora cheia é conferido no RelatorioMensalSchedulerTest.
  */
-@SpringBootTest(properties = {
-        "telegram.polling.enabled=false",
-        "relatorio.cron=-",
-        "spring.flyway.default-schema=" + DaMensagemAoAlertaTest.SCHEMA,
-        "spring.datasource.hikari.schema=" + DaMensagemAoAlertaTest.SCHEMA
-})
+@SpringBootTest(properties = {"telegram.polling.enabled=false", "relatorio.cron=-"})
+@Import(PostgresDeTeste.class)
 class DoGastoAoRelatorioTest {
 
     private static final long GUILHERME = 999L;
@@ -74,7 +72,7 @@ class DoGastoAoRelatorioTest {
 
     @BeforeEach
     void comecarDoZero() {
-        jdbc.execute("TRUNCATE %1$s.usuario, %1$s.update_processado CASCADE".formatted(DaMensagemAoAlertaTest.SCHEMA));
+        jdbc.execute("TRUNCATE usuario, update_processado CASCADE");
         telegram = (NotificadorFalso) notificador;
         relogio = (RelogioDeTeste) clock;
     }
@@ -143,8 +141,8 @@ class DoGastoAoRelatorioTest {
     void cadaUsuarioRecebeAs8HorasDoProprioFuso() {
         escrever(GUILHERME, "2026-12-10T15:00:00Z", "gastei 30 cinema");
         escrever(JOAO, "2026-12-10T15:00:00Z", "gastei 70 cinema");
-        jdbc.update("UPDATE %s.usuario SET fuso_horario = 'Europe/Lisbon' WHERE telegram_id = ?"
-                .formatted(DaMensagemAoAlertaTest.SCHEMA), JOAO); // ainda não há um comando para isso
+        // Ainda não há um comando para isso.
+        jdbc.update("UPDATE usuario SET fuso_horario = 'Europe/Lisbon' WHERE telegram_id = ?", JOAO);
 
         List<Recebido> recebidos = deixarLigado("2026-12-31T00:00:00Z", "2027-01-02T00:00:00Z");
 

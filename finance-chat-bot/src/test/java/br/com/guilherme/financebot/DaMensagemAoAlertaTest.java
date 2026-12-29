@@ -6,10 +6,12 @@ import br.com.guilherme.financebot.application.port.in.MensagemRecebida;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
 import br.com.guilherme.financebot.application.port.out.NotificadorPort;
 import br.com.guilherme.financebot.testsupport.NotificadorFalso;
+import br.com.guilherme.financebot.testsupport.PostgresDeTeste;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.convention.TestBean;
 
@@ -27,18 +29,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Telegram, por um fake, e o relógio, que fica parado. Aqui aparecem os erros de ligação entre as
  * peças, que os testes de cada classe não pegam: evento que ninguém ouve, commit que não acontece.
  *
- * As tabelas ficam num schema separado, só deste teste. As do bot ficam no schema public e não são
- * tocadas, mesmo que o teste rode no mesmo banco em que você usa o bot.
+ * O banco é um contêiner só deste teste (PostgresDeTeste). O banco em que você usa o bot não é tocado.
  */
-@SpringBootTest(properties = {
-        "telegram.polling.enabled=false",
-        "relatorio.cron=-",
-        "spring.flyway.default-schema=" + DaMensagemAoAlertaTest.SCHEMA,
-        "spring.datasource.hikari.schema=" + DaMensagemAoAlertaTest.SCHEMA
-})
+@SpringBootTest(properties = {"telegram.polling.enabled=false", "relatorio.cron=-"})
+@Import(PostgresDeTeste.class)
 class DaMensagemAoAlertaTest {
-
-    static final String SCHEMA = "teste_ponta_a_ponta";
 
     private static final long GUILHERME = 999L;
 
@@ -70,9 +65,8 @@ class DaMensagemAoAlertaTest {
 
     @BeforeEach
     void comecarDoZero() {
-        // O nome do schema vai escrito no comando para ele nunca alcançar as tabelas do bot. Não dá para
-        // desfazer com @Transactional no teste: sem commit, o alerta não sai.
-        jdbc.execute("TRUNCATE %1$s.usuario, %1$s.update_processado CASCADE".formatted(SCHEMA));
+        // Não dá para desfazer com @Transactional no teste: sem commit, o alerta não sai.
+        jdbc.execute("TRUNCATE usuario, update_processado CASCADE");
         telegram = (NotificadorFalso) notificador;
         telegram.limpar();
     }
@@ -93,7 +87,7 @@ class DaMensagemAoAlertaTest {
     }
 
     private int contar(String tabela) {
-        return jdbc.queryForObject("SELECT count(*) FROM %s.%s".formatted(SCHEMA, tabela), Integer.class);
+        return jdbc.queryForObject("SELECT count(*) FROM " + tabela, Integer.class);
     }
 
     @Test
