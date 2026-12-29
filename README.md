@@ -200,7 +200,7 @@ flowchart LR
 - **Sem erro de arredondamento.** Dinheiro é `BigDecimal`, nunca `double`.
 - **Regras vigiadas.** Um teste com ArchUnit falha se o centro passar a depender da borda.
 
-O [guia da estrutura de pacotes](finance-chat-bot/ESTRUTURA_PACOTES.md) explica o que vai em cada pasta.
+O [guia da estrutura de pacotes](finance-chat-bot/ESTRUTURA_PACOTES.md) explica o que vai em cada pasta. As [decisões de arquitetura](docs/adr/README.md) contam por que o projeto é assim.
 
 ## Para desenvolver
 
