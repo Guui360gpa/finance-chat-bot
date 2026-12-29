@@ -157,24 +157,48 @@ public final class Respostas {
         if (resumo.estaVazio()) {
             return "Nenhuma transação registrada em " + mes + " até agora.";
         }
-        return comTitulo(mes.substring(0, 1).toUpperCase(PT_BR) + mes.substring(1) + " até agora", resumo);
+        return mes.substring(0, 1).toUpperCase(PT_BR) + mes.substring(1) + " até agora"
+                + "\n\n" + totais(resumo.extrato())
+                + listaDeGastos("Gastos por categoria:", resumo.porCategoria());
     }
 
-    /** O relatório que chega sozinho no dia 1. */
+    /**
+     * O relatório que chega sozinho no dia 1. O mês acabou, então fecha com o balanço dos orçamentos, e as
+     * categorias sem gasto ficam fora da lista: elas não dizem para onde o dinheiro foi.
+     */
     static String relatorioMensal(ResumoMensal resumo) {
-        return comTitulo("Relatório de " + nomeDoMes(resumo.mes()), resumo);
+        List<GastoPorCategoria> comGasto = resumo.porCategoria().stream()
+                .filter(linha -> linha.gasto().ehPositivo()).toList();
+        return "Relatório de " + nomeDoMes(resumo.mes())
+                + "\n\n" + totais(resumo.extrato())
+                + listaDeGastos("Onde o dinheiro foi:", comGasto)
+                + balancoDosOrcamentos(resumo);
     }
 
-    private static String comTitulo(String titulo, ResumoMensal resumo) {
-        return titulo + "\n\n" + totais(resumo.extrato()) + gastosPorCategoria(resumo.porCategoria());
+    /** Vazio se o usuário não definiu nenhum orçamento. */
+    private static String balancoDosOrcamentos(ResumoMensal resumo) {
+        long total = resumo.categoriasComOrcamento();
+        long dentro = resumo.categoriasDentroDoOrcamento();
+        if (total == 0) {
+            return "";
+        }
+        String onde;
+        if (total == 1) {
+            onde = " na única categoria que tem um.";
+        } else if (dentro == 0 || dentro == total) {
+            onde = " nas " + total + " categorias que têm um.";
+        } else {
+            onde = " em " + dentro + " de " + total + " categorias.";
+        }
+        return "\n\nVocê " + (dentro == 0 ? "passou" : "ficou dentro") + " do orçamento" + onde;
     }
 
-    /** Vazio se o mês só tem receitas e nenhum orçamento. */
-    private static String gastosPorCategoria(List<GastoPorCategoria> gastos) {
+    /** Uma linha por categoria, na ordem recebida. Vazio, sem nem o título, se não há o que listar. */
+    private static String listaDeGastos(String titulo, List<GastoPorCategoria> gastos) {
         if (gastos.isEmpty()) {
             return "";
         }
-        StringBuilder texto = new StringBuilder("\n\nGastos por categoria:");
+        StringBuilder texto = new StringBuilder("\n\n" + titulo);
         gastos.stream().limit(MAX_CATEGORIAS_NO_RESUMO).forEach(gasto -> texto
                 .append("\n- ").append(gasto.categoria().map(Categoria::getNome).orElse("Sem categoria"))
                 .append(": ").append(gasto.gasto().formatar())

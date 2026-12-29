@@ -75,7 +75,7 @@ class EnviarRelatorioMensalServiceTest {
                 Despesas: R$ 30,00
                 Saldo: -R$ 30,00
 
-                Gastos por categoria:
+                Onde o dinheiro foi:
                 - Sem categoria: R$ 30,00""");
         assertThat(telegram.enviados().get(1).mensagem()).contains("Despesas: R$ 70,00");
     }

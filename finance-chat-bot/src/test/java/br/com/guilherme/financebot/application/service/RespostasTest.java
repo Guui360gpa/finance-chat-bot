@@ -101,6 +101,56 @@ class RespostasTest {
         assertThat(resumo(TipoTransacao.DESPESA, "1", gastos)).endsWith("\n- Mais 2 categorias: R$ 15,50");
     }
 
+    private static String relatorio(Extrato extrato, GastoPorCategoria... gastos) {
+        return Respostas.relatorioMensal(new ResumoMensal(YearMonth.of(2026, 10), extrato, List.of(gastos)));
+    }
+
+    @Test
+    void relatorioCompletoComoNoMockup() {
+        var extrato = new Extrato(List.of(
+                transacao(TipoTransacao.RECEITA, "5200", "salário", "2026-10-05T12:00:00Z"),
+                transacao(TipoTransacao.DESPESA, "3846.40", "tudo", "2026-10-06T12:00:00Z")));
+
+        assertThat(relatorio(extrato, gasto("Moradia", "2300", null), gasto("Alimentação", "812.30", "900"),
+                gasto("Transporte", "436.10", "500"), gasto("Lazer", "298", "250"), gasto("Saúde", "0", "1200.50")))
+                .isEqualTo("""
+                        Relatório de outubro
+
+                        Receitas: R$ 5.200,00
+                        Despesas: R$ 3.846,40
+                        Saldo: R$ 1.353,60
+
+                        Onde o dinheiro foi:
+                        - Moradia: R$ 2.300,00
+                        - Alimentação: R$ 812,30 (90% de R$ 900,00)
+                        - Transporte: R$ 436,10 (87% de R$ 500,00)
+                        - Lazer: R$ 298,00 (119% de R$ 250,00)
+
+                        Você ficou dentro do orçamento em 3 de 4 categorias.""");
+    }
+
+    @Test
+    void balancoDosOrcamentosNoRelatorio() {
+        var extrato = new Extrato(List.of(transacao(TipoTransacao.DESPESA, "30", "x", "2026-10-05T12:00:00Z")));
+        var dentro = gasto("Lazer", "30", "50");
+        var fora = gasto("Lazer", "30", "20");
+
+        assertThat(relatorio(extrato, gasto("Lazer", "30", null))).endsWith("- Lazer: R$ 30,00");
+        assertThat(relatorio(extrato, dentro)).endsWith("\n\nVocê ficou dentro do orçamento na única categoria que tem um.");
+        assertThat(relatorio(extrato, fora)).endsWith("\n\nVocê passou do orçamento na única categoria que tem um.");
+        assertThat(relatorio(extrato, dentro, dentro)).endsWith("Você ficou dentro do orçamento nas 2 categorias que têm um.");
+        assertThat(relatorio(extrato, fora, fora)).endsWith("Você passou do orçamento nas 2 categorias que têm um.");
+        assertThat(relatorio(extrato, dentro, fora)).endsWith("Você ficou dentro do orçamento em 1 de 2 categorias.");
+    }
+
+    @Test
+    void relatorioSemNenhumaDespesaNaoTemAListaDeGastos() {
+        var extrato = new Extrato(List.of(transacao(TipoTransacao.RECEITA, "900", "x", "2026-10-05T12:00:00Z")));
+
+        assertThat(relatorio(extrato, gasto("Lazer", "0", "50"))).endsWith(
+                "Saldo: R$ 900,00\n\nVocê ficou dentro do orçamento na única categoria que tem um.");
+    }
+
     private static CategoriaComPalavras categoria(String nome, List<String> palavras) {
         return new CategoriaComPalavras(Categoria.reconstruir(1L, 1L, nome), palavras);
     }
