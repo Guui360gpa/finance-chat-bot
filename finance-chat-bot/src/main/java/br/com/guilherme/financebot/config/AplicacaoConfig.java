@@ -30,6 +30,7 @@ import br.com.guilherme.financebot.application.port.out.UpdateProcessadoReposito
 import br.com.guilherme.financebot.application.port.out.UsuarioRepository;
 import br.com.guilherme.financebot.application.service.*;
 import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
+import br.com.guilherme.financebot.domain.service.CalendarioDoRelatorio;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -87,7 +88,8 @@ public class AplicacaoConfig {
     EnviarRelatorioMensalUseCase enviarRelatorioMensalUseCase(UsuarioRepository usuarios,
                                                               GerarResumoUseCase gerarResumo,
                                                               NotificadorPort notificador, Clock clock) {
-        return new EnviarRelatorioMensalService(usuarios, gerarResumo, notificador, clock);
+        return new EnviarRelatorioMensalService(usuarios, gerarResumo, new CalendarioDoRelatorio(),
+                notificador, clock);
     }
 
     @Bean

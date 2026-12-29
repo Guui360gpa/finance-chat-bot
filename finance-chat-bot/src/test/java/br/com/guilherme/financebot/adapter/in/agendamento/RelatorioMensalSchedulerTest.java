@@ -22,10 +22,10 @@ class RelatorioMensalSchedulerTest {
             .withBean(EnviarRelatorioMensalUseCase.class, () -> envios::incrementAndGet);
 
     @Test
-    void ficaAgendadoParaODia1As8Horas() {
+    void ficaAgendadoParaCadaHoraCheia() {
         contexto.run(c -> assertThat(c.getBean(ScheduledTaskHolder.class).getScheduledTasks())
                 .singleElement()
-                .satisfies(t -> assertThat(((CronTask) t.getTask()).getExpression()).isEqualTo("0 0 8 1 * *")));
+                .satisfies(t -> assertThat(((CronTask) t.getTask()).getExpression()).isEqualTo("0 0 * * * *")));
         assertThat(envios).hasValue(0);
     }
 

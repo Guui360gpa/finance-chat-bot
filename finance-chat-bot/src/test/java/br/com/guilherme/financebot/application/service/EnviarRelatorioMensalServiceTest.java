@@ -3,6 +3,7 @@ package br.com.guilherme.financebot.application.service;
 import br.com.guilherme.financebot.application.port.out.NotificacaoFalhouException;
 import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
+import br.com.guilherme.financebot.domain.service.CalendarioDoRelatorio;
 import br.com.guilherme.financebot.domain.valueobject.Dinheiro;
 import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 
@@ -39,10 +41,14 @@ class EnviarRelatorioMensalServiceTest {
     }
 
     private void enviar(NotificadorFalso canal) {
+        enviar(canal, DIA_1_DE_JANEIRO);
+    }
+
+    private void enviar(NotificadorFalso canal, String agora) {
         var gerarResumo = new GerarResumoService(transacoes, new CategoriaRepositoryEmMemoria(),
                 new OrcamentoRepositoryEmMemoria(), new CalculadoraOrcamento());
-        new EnviarRelatorioMensalService(usuarios, gerarResumo, canal,
-                Clock.fixed(Instant.parse(DIA_1_DE_JANEIRO), ZoneOffset.UTC)).enviar();
+        new EnviarRelatorioMensalService(usuarios, gerarResumo, new CalendarioDoRelatorio(), canal,
+                Clock.fixed(Instant.parse(agora), ZoneOffset.UTC)).enviar();
     }
 
     private static List<Long> destinatarios(NotificadorFalso canal) {
@@ -78,6 +84,33 @@ class EnviarRelatorioMensalServiceTest {
         enviar(telegram);
 
         assertThat(destinatarios(telegram)).containsExactly(222L);
+    }
+
+    @Test
+    void cadaUmRecebeNoDia1DoProprioFusoComOsLimitesDoProprioMes() {
+        Usuario joao = usuarios.salvar(Usuario.reconstituir(1L, 333L, "João", ZoneId.of("Europe/Lisbon"),
+                Instant.parse(DEZEMBRO)));
+        gasto(ana, "30", "2027-01-01T01:00:00Z");  // 22h de 31/12 em São Paulo: ainda é dezembro
+        gasto(joao, "30", DEZEMBRO);
+        gasto(joao, "99", "2027-01-01T01:00:00Z"); // 1h de 01/01 em Lisboa: já é janeiro
+
+        enviar(telegram, "2027-01-01T08:00:00Z"); // 8h em Lisboa, 5h em São Paulo
+        assertThat(destinatarios(telegram)).containsExactly(333L);
+        assertThat(telegram.enviados().getLast().mensagem()).contains("Despesas: R$ 30,00");
+
+        enviar(telegram, DIA_1_DE_JANEIRO); // 8h em São Paulo, 11h em Lisboa
+        assertThat(destinatarios(telegram)).containsExactly(333L, 111L);
+        assertThat(telegram.enviados().getLast().mensagem()).contains("Despesas: R$ 30,00");
+    }
+
+    @Test
+    void foraDoDia1NinguemRecebe() {
+        gasto(ana, "30", DEZEMBRO);
+
+        enviar(telegram, "2026-12-31T11:00:00Z");
+        enviar(telegram, "2027-01-02T11:00:00Z");
+
+        assertThat(telegram.enviados()).isEmpty();
     }
 
     @Test
