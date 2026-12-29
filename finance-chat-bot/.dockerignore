@@ -1,0 +1,4 @@
+# Só o que o Dockerfile usa vai para o build. Assim um .env nunca entra na imagem por engano.
+*
+!pom.xml
+!src/main
