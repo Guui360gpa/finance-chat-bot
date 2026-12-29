@@ -4,6 +4,7 @@ import br.com.guilherme.financebot.application.port.out.UsuarioRepository;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
@@ -18,6 +19,11 @@ public class UsuarioRepositoryEmMemoria implements UsuarioRepository {
     @Override
     public Optional<Usuario> buscarPorTelegramId(long telegramId) {
         return Optional.ofNullable(porTelegramId.get(telegramId));
+    }
+
+    @Override
+    public List<Usuario> listarTodos() {
+        return List.copyOf(porTelegramId.values());
     }
 
     @Override

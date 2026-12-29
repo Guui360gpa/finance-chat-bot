@@ -11,6 +11,7 @@ import br.com.guilherme.financebot.application.port.in.ConsultarExtratoDoDiaUseC
 import br.com.guilherme.financebot.application.port.in.CriarCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.DefinirOrcamentoUseCase;
 import br.com.guilherme.financebot.application.port.in.DesfazerUltimaTransacaoUseCase;
+import br.com.guilherme.financebot.application.port.in.EnviarRelatorioMensalUseCase;
 import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.GerarResumoUseCase;
 import br.com.guilherme.financebot.application.port.in.ListarCategoriasUseCase;
@@ -79,6 +80,14 @@ public class AplicacaoConfig {
     GerarResumoUseCase gerarResumoUseCase(TransacaoRepository transacoes, CategoriaRepository categorias,
                                           OrcamentoRepository orcamentos) {
         return new GerarResumoService(transacoes, categorias, orcamentos, new CalculadoraOrcamento());
+    }
+
+    /** Chamado pelo RelatorioMensalScheduler. */
+    @Bean
+    EnviarRelatorioMensalUseCase enviarRelatorioMensalUseCase(UsuarioRepository usuarios,
+                                                              GerarResumoUseCase gerarResumo,
+                                                              NotificadorPort notificador, Clock clock) {
+        return new EnviarRelatorioMensalService(usuarios, gerarResumo, notificador, clock);
     }
 
     @Bean

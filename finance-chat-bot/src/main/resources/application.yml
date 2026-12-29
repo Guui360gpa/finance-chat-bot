@@ -23,6 +23,11 @@ spring:
 telegram:
   bot-token: ${TELEGRAM_BOT_TOKEN}
 
+# Dia 1 de cada mês, às 8h de Brasília. Para testar sem esperar, defina RELATORIO_CRON:
+# "0 * * * * *" manda o relatório a cada minuto, e "-" desliga o agendamento.
+relatorio:
+  cron: "${RELATORIO_CRON:0 0 8 1 * *}"
+
 management:
   endpoints:
     web:

@@ -32,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(properties = {
         "telegram.polling.enabled=false",
+        "relatorio.cron=-",
         "spring.flyway.default-schema=" + DaMensagemAoAlertaTest.SCHEMA,
         "spring.datasource.hikari.schema=" + DaMensagemAoAlertaTest.SCHEMA
 })

@@ -157,7 +157,15 @@ public final class Respostas {
         if (resumo.estaVazio()) {
             return "Nenhuma transação registrada em " + mes + " até agora.";
         }
-        String titulo = mes.substring(0, 1).toUpperCase(PT_BR) + mes.substring(1) + " até agora";
+        return comTitulo(mes.substring(0, 1).toUpperCase(PT_BR) + mes.substring(1) + " até agora", resumo);
+    }
+
+    /** O relatório que chega sozinho no dia 1. */
+    static String relatorioMensal(ResumoMensal resumo) {
+        return comTitulo("Relatório de " + nomeDoMes(resumo.mes()), resumo);
+    }
+
+    private static String comTitulo(String titulo, ResumoMensal resumo) {
         return titulo + "\n\n" + totais(resumo.extrato()) + gastosPorCategoria(resumo.porCategoria());
     }
 
