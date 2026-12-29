@@ -30,6 +30,11 @@ public record ConsumoOrcamento(Dinheiro limite, Dinheiro gasto) {
         return gasto.valor().multiply(CEM).divide(limite.valor(), 0, RoundingMode.DOWN).longValueExact();
     }
 
+    /** Gastar o limite exato ainda é ficar dentro. Compara valores: com 100,50% o percentual() seria 100. */
+    public boolean dentroDoLimite() {
+        return !gasto.ehMaiorQue(limite);
+    }
+
     /** Vazio enquanto o gasto não chegar ao primeiro nível de alerta. */
     public Optional<NivelAlerta> nivelAlcancado() {
         return NivelAlerta.alcancadoCom(percentual());

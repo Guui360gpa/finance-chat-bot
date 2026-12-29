@@ -7,11 +7,10 @@ import br.com.guilherme.financebot.domain.model.Transacao;
 import br.com.guilherme.financebot.domain.service.CalculadoraOrcamento;
 import br.com.guilherme.financebot.domain.valueobject.Categoria;
 import br.com.guilherme.financebot.domain.valueobject.Orcamento;
+import br.com.guilherme.financebot.domain.valueobject.Periodo;
 import br.com.guilherme.financebot.domain.valueobject.Usuario;
 
-import java.time.Instant;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -62,11 +61,8 @@ public class ConsultarImpactoNoOrcamento {
                 calculadora.calcular(orcamento.get(), transacoesDoMes(usuario, mes))));
     }
 
-    /** Intervalo semiaberto [dia 1, dia 1 do mês seguinte), como no ConsultarExtratoDoDiaService. */
     private List<Transacao> transacoesDoMes(Usuario usuario, YearMonth mes) {
-        ZoneId fuso = usuario.getFusoHorario();
-        Instant inicio = mes.atDay(1).atStartOfDay(fuso).toInstant();
-        Instant fim = mes.plusMonths(1).atDay(1).atStartOfDay(fuso).toInstant();
-        return transacoes.listarNoPeriodo(usuario.getId(), inicio, fim);
+        Periodo periodo = Periodo.doMes(mes, usuario.getFusoHorario());
+        return transacoes.listarNoPeriodo(usuario.getId(), periodo.inicio(), periodo.fim());
     }
 }

@@ -12,6 +12,7 @@ import br.com.guilherme.financebot.application.port.in.CriarCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.DefinirOrcamentoUseCase;
 import br.com.guilherme.financebot.application.port.in.DesfazerUltimaTransacaoUseCase;
 import br.com.guilherme.financebot.application.port.in.EscolherCategoriaUseCase;
+import br.com.guilherme.financebot.application.port.in.GerarResumoUseCase;
 import br.com.guilherme.financebot.application.port.in.ListarCategoriasUseCase;
 import br.com.guilherme.financebot.application.port.in.PedirTrocaDeCategoriaUseCase;
 import br.com.guilherme.financebot.application.port.in.ProcessarMensagemUseCase;
@@ -72,6 +73,12 @@ public class AplicacaoConfig {
     @Bean
     ConsultarExtratoDoDiaUseCase consultarExtratoDoDiaUseCase(TransacaoRepository transacoes) {
         return new ConsultarExtratoDoDiaService(transacoes);
+    }
+
+    @Bean
+    GerarResumoUseCase gerarResumoUseCase(TransacaoRepository transacoes, CategoriaRepository categorias,
+                                          OrcamentoRepository orcamentos) {
+        return new GerarResumoService(transacoes, categorias, orcamentos, new CalculadoraOrcamento());
     }
 
     @Bean

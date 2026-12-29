@@ -22,6 +22,14 @@ public class OrcamentoRepositoryEmMemoria implements OrcamentoRepository {
     }
 
     @Override
+    public List<Orcamento> listarPorUsuario(Long usuarioId) {
+        return orcamentos.stream()
+                .filter(o -> o.getUsuarioId().equals(usuarioId))
+                .map(o -> copiar(o.getId(), o))
+                .toList();
+    }
+
+    @Override
     public Orcamento salvar(Orcamento orcamento) {
         Orcamento salvo = copiar(orcamento.getId() == null ? proximoId++ : orcamento.getId(), orcamento);
         orcamentos.removeIf(o -> o.getId().equals(salvo.getId()));
