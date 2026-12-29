@@ -73,6 +73,11 @@ class TransacaoTest {
     }
 
     @Test
+    void descricaoLongaNaoCortaUmEmojiAoMeio() {
+        assertThat(despesa("1", "a".repeat(199) + "🍕🍕").getDescricao()).isEqualTo("a".repeat(199) + "🍕");
+    }
+
+    @Test
     void desfazerMarcaMomentoEImpedeSegundoDesfazer() {
         Transacao t = despesa("45", "mercado");
         Instant depois = AGORA.plusSeconds(60);

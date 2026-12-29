@@ -49,4 +49,8 @@ class ComandoParserTest {
         assertThat(parser.interpretar(null, HOJE)).isEmpty();
     }
 
+    @Test
+    void comandoSemArgumentosNuncaTemArgumentosNulos() {
+        assertThat(new ComandoInterpretado(Comando.HOJE, null).argumentos()).isEmpty();
+    }
 }

@@ -5,6 +5,7 @@ import br.com.guilherme.financebot.domain.valueobject.TipoTransacao;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.LocalDate;
@@ -64,7 +65,9 @@ class GastoRegexParserTest {
 
     @DisplayName("Mensagens que não são gasto: o parser devolve vazio")
     @ParameterizedTest(name = "\"{0}\" -> vazio")
+    @NullSource
     @ValueSource(strings = {
+            "   ",
             "bom dia", "oi", "tudo bem?", "gastei muito",
             "gastei 0 no mercado",     // valor zero
             "gastei 1.5 no mercado",   // "1.5" não é decimal em pt-BR: melhor recusar do que gravar errado

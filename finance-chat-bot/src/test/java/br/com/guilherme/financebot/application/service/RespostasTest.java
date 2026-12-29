@@ -1,6 +1,7 @@
 package br.com.guilherme.financebot.application.service;
 
 import br.com.guilherme.financebot.application.port.in.CategoriaComPalavras;
+import br.com.guilherme.financebot.application.port.in.ResultadoOrcamento;
 import br.com.guilherme.financebot.domain.model.Extrato;
 import br.com.guilherme.financebot.domain.model.ResumoMensal;
 import br.com.guilherme.financebot.domain.model.Transacao;
@@ -176,5 +177,35 @@ class RespostasTest {
         String resposta = Respostas.categorias(Collections.nCopies(7, cheia)); // 7 categorias padrão, no pior caso
 
         assertThat(resposta).endsWith(" e mais 92").hasSizeLessThanOrEqualTo(4096);
+    }
+
+    @Test
+    void osAvisosSobreOValorDizemOQueFazer() {
+        assertThat(Respostas.valorSemDescricao(Dinheiro.de("45")))
+                .isEqualTo("Entendi o valor R$ 45,00, mas faltou a descrição. Exemplo: gastei 45 no mercado");
+        assertThat(Respostas.valorAcimaDoLimite())
+                .isEqualTo("Esse valor é alto demais. O máximo que consigo registrar é R$ 9.999.999.999,99.");
+    }
+
+    @Test
+    void asPerguntasFuncionamSemDescricao() {
+        assertThat(Respostas.perguntaCategoria(null)).isEqualTo("Não sei a categoria. Qual é a certa?");
+        assertThat(Respostas.perguntaTroca(null, Optional.empty())).isEqualTo("Qual é a categoria certa?");
+    }
+
+    @Test
+    void orcamentoSemNenhumaCategoriaNaoListaNada() {
+        assertThat(Respostas.orcamento(new ResultadoOrcamento.CategoriaDesconhecida(List.of())))
+                .isEqualTo("Você ainda não tem categorias.");
+    }
+
+    @Test
+    void noLimiteExatoDaListaNadaEhResumido() {
+        List<GastoPorCategoria> gastos = Collections.nCopies(
+                Respostas.MAX_CATEGORIAS_NO_RESUMO, gasto("Lazer", "10", null));
+        List<String> palavras = Collections.nCopies(Respostas.MAX_PALAVRAS_POR_CATEGORIA, "cinema");
+
+        assertThat(resumo(TipoTransacao.DESPESA, "1", gastos)).doesNotContain("Mais");
+        assertThat(Respostas.categorias(List.of(categoria("Lazer", palavras)))).doesNotContain("e mais");
     }
 }

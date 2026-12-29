@@ -71,6 +71,12 @@ public class DinheiroTest {
         void valoresDiferentesNaoSaoIguais() {
             assertThat(Dinheiro.de("45.00")).isNotEqualTo(Dinheiro.de("45.01"));
         }
+
+        @Test
+        void naoEhIgualAOutroTipoNemANulo() {
+            assertThat(Dinheiro.de("45.00").equals("45.00")).isFalse();
+            assertThat(Dinheiro.de("45.00").equals(null)).isFalse();
+        }
     }
 
     @Nested
@@ -150,6 +156,8 @@ public class DinheiroTest {
             assertThat(Dinheiro.de("-1.00").ehNegativo()).isTrue();
             assertThat(Dinheiro.zero().ehPositivo()).isFalse();
             assertThat(Dinheiro.zero().ehNegativo()).isFalse();
+            assertThat(Dinheiro.zero().ehZero()).isTrue();
+            assertThat(Dinheiro.de("0.01").ehZero()).isFalse();
         }
     }
 
@@ -188,6 +196,12 @@ public class DinheiroTest {
         })
         void formataEmReais(String entrada, String esperado) {
             assertThat(Dinheiro.de(entrada.trim()).formatar()).isEqualTo(esperado.trim());
+        }
+
+        /** Nos logs e nas falhas dos testes, o valor aparece legível. */
+        @Test
+        void toStringEhOValorFormatado() {
+            assertThat(Dinheiro.de("1200.50")).hasToString("R$ 1.200,50");
         }
     }
 

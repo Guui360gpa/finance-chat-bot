@@ -107,6 +107,6 @@ public final class Transacao {
             return null;
         }
         String limpa = descricao.strip();
-        return limpa.length() > DESCRICAO_MAX ? limpa.substring(0, DESCRICAO_MAX) : limpa;
+        return Textos.truncar(limpa, DESCRICAO_MAX);
     }
 }

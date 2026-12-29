@@ -1,5 +1,6 @@
 package br.com.guilherme.financebot.domain.valueobject;
 
+import br.com.guilherme.financebot.domain.model.Textos;
 import lombok.Getter;
 import org.hibernate.query.sql.internal.ParameterRecognizerImpl;
 
@@ -35,15 +36,12 @@ public final class Usuario {
         return new Usuario(Objects.requireNonNull(id,"id não pode ser nulo"),telegramId,nome,fusoHorario,criadoEm);
     }
 
+    /** Nome longo é cortado: o Telegram aceita até 64 caracteres de nome e mais 64 de sobrenome. */
     private static String normalizarNome(String nome) {
         if (nome == null || nome.isBlank()) {
             return null;
         }
-        String limpo = nome.strip();
-        if (limpo.length() > NOME_MAX) {
-            throw new IllegalArgumentException("Nome excede " + NOME_MAX + " caracteres");
-        }
-        return limpo;
+        return Textos.truncar(nome.strip(), NOME_MAX);
     }
 
 

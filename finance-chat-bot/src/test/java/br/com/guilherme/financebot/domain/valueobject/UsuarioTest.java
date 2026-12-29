@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
-import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 
 public class UsuarioTest {
 
@@ -30,10 +29,12 @@ public class UsuarioTest {
         assertThat(Usuario.novo(1L, "  Ana  ", AGORA).getNome()).isEqualTo("Ana");
     }
 
+    /** No Telegram, nome e sobrenome juntos passam de 100 caracteres. Recusar deixaria a pessoa sem resposta. */
     @Test
-    void rejeitaNomeMuitoLongo() {
-        assertThatThrownBy(() -> Usuario.novo(1L, "a".repeat(101), AGORA))
-                .isInstanceOf(IllegalArgumentException.class);
+    void nomeLongoEhCortadoSemPartirUmEmoji() {
+        assertThat(Usuario.novo(1L, "a".repeat(100), AGORA).getNome()).isEqualTo("a".repeat(100));
+        assertThat(Usuario.novo(1L, "a".repeat(129), AGORA).getNome()).isEqualTo("a".repeat(100));
+        assertThat(Usuario.novo(1L, "a".repeat(99) + "🍕🍕", AGORA).getNome()).isEqualTo("a".repeat(99) + "🍕");
     }
 
     @Test

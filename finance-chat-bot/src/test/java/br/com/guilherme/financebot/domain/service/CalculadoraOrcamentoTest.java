@@ -121,4 +121,13 @@ class CalculadoraOrcamentoTest {
         assertThatThrownBy(() -> new ConsumoOrcamento(Dinheiro.de("800"), Dinheiro.de("-1")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void oNivelAlcancadoEmCheioNaoContaComoPendente() {
+        assertThat(calculadora.calcular(orcamento, List.of(gasto("639.99"))).niveisNaoAlcancados())
+                .containsExactly(NivelAlerta.ATENCAO, NivelAlerta.LIMITE);
+        assertThat(calculadora.calcular(orcamento, List.of(gasto("640.00"))).niveisNaoAlcancados())
+                .containsExactly(NivelAlerta.LIMITE);
+        assertThat(calculadora.calcular(orcamento, List.of(gasto("800.00"))).niveisNaoAlcancados()).isEmpty();
+    }
 }

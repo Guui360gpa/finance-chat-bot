@@ -2,7 +2,7 @@ package br.com.guilherme.financebot.domain.model;
 
 
 /** Utilidades de texto do domínio. */
-final class Textos {
+public final class Textos {
 
     private Textos() {
     }
@@ -11,7 +11,7 @@ final class Textos {
      * Corta o texto em no máximo N caracteres (code points, como o VARCHAR do PostgreSQL conta),
      * sem partir um emoji ao meio.
      */
-    static String truncar(String texto, int maximoDeCaracteres) {
+    public static String truncar(String texto, int maximoDeCaracteres) {
         if (texto.codePointCount(0, texto.length()) <= maximoDeCaracteres) {
             return texto;
         }
